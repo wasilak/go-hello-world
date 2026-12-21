@@ -257,6 +257,8 @@ github.com/klauspost/compress v1.20.4 h1:dD0v/bvxtjCBqQu6sx1TNWkalEY5lNTIe+HY9w8
 github.com/klauspost/compress v1.20.4/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/klauspost/compress v1.20.5 h1:rJj5VjH4xQxbnLphg6eqUcDxRFCw1jpMdDY9qXlrwSs=
 github.com/klauspost/compress v1.20.5/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
+github.com/klauspost/compress v1.21.0 h1:sGk6j2IOVftytfzKQhHFlCqk29knNsn5S4tp4k0vNGw=
+github.com/klauspost/compress v1.21.0/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/klauspost/cpuid/v2 v2.3.0 h1:S4CRMLnYUhGeDFDqkGriYKdfoFlDnMtqTiI/sFzhA9Y=
 github.com/klauspost/cpuid/v2 v2.3.0/go.mod h1:hqwkgyIinND0mEev00jJYCxPNVRVXFQeu1XKlok6oO0=
 github.com/klauspost/cpuid/v2 v2.4.0 h1:S6Hrbc7+ywsr0r+RLapfGBHfyefhCTwEh3A0tV913Dw=
@@ -539,6 +541,8 @@ github.com/valyala/fasthttp v1.82.0 h1:IdQvlpDLiVMIqMmXOgEMRm+1x+JAhQB7/fknYDNOx
 github.com/valyala/fasthttp v1.82.0/go.mod h1:1Fd1Iv36qOEq3SfEmpOm2vLQu7eWyHH/ai+W/wScPbM=
 github.com/valyala/fasthttp v1.83.0 h1:ItCR+a6Ul1dmWRHUGK5qMREcYcndRc8lRZTy6ygwGug=
 github.com/valyala/fasthttp v1.83.0/go.mod h1:cETsIctHKkn3rHp09ALVAfIVRzwtygQG2PetssxPwOw=
+github.com/valyala/fasthttp v1.84.0 h1:+GAQnGlmI7E00qoE9H71dEPC2OZxjz7LLxCQPIxCeBo=
+github.com/valyala/fasthttp v1.84.0/go.mod h1:447gLsZvQhIKIZef6gCivezjC4aQg8z0K2g4DeZLYqc=
 github.com/valyala/fasttemplate v1.2.2 h1:lxLXG0uE3Qnshl9QyaK6XJxMXlQZELvChBOCmQD0Loo=
 github.com/valyala/fasttemplate v1.2.2/go.mod h1:KHLXt3tVN2HBp8eijSv/kGJopbvo7S+qRAEEKiv+SiQ=
 github.com/wasilak/loggergo v1.8.1 h1:afBvsXdPiPrRGUDXNkeY9ySrM3ffqeBES8pP/psgW8s=
