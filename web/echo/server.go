@@ -35,6 +35,9 @@ type Server struct {
 func (s *Server) setup() {
 	s.Server = echo.New()
 
+	s.Server.Server.ReadHeaderTimeout = s.FrameworkOptions.ReadHeaderTimeoutOrDefault()
+	s.Server.Server.IdleTimeout = common.IdleTimeout
+
 	s.Server.HideBanner = true
 	s.Server.HidePort = true
 

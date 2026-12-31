@@ -32,6 +32,9 @@ func (s *Server) setup(ctx context.Context) {
 	// Initialize Fiber app
 	s.Server = fiber.New(fiber.Config{
 		DisableStartupMessage: true, // Disable the Fiber banner
+		// shortcut: fasthttp has no separate header timeout, ReadTimeout also bounds the body read; switch when fiber adds one.
+		ReadTimeout: s.FrameworkOptions.ReadHeaderTimeoutOrDefault(),
+		IdleTimeout: common.IdleTimeout,
 	})
 
 	// Register Go runtime metrics only if not already registered

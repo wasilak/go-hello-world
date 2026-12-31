@@ -107,6 +107,8 @@ type FrameworkOptions struct {
 	AppCtx context.Context
 	// ShutdownTimeout bounds every Stop. Zero means 10s.
 	ShutdownTimeout time.Duration
+	// ReadHeaderTimeout limits how long a client may take to send request headers. Zero means 10s.
+	ReadHeaderTimeout time.Duration
 }
 
 type WebServer struct {
@@ -144,11 +146,38 @@ func (w *WebServer) SetMainResponse(ctx context.Context, r *http.Request) APIRes
 			Method:     r.Method,
 			Proto:      r.Proto,
 			UserAgent:  r.UserAgent(),
-			Headers:    r.Header,
+			Headers:    withoutCredentials(r.Header),
 		},
 	}
 	span.End()
 	return response
+}
+
+// sensitiveHeaders must never be echoed back by the root handler.
+var sensitiveHeaders = []string{"Authorization", "Cookie", "Proxy-Authorization", "Set-Cookie"}
+
+// withoutCredentials returns a copy of h without credential headers.
+func withoutCredentials(h http.Header) http.Header {
+	clean := h.Clone()
+	for _, name := range sensitiveHeaders {
+		clean.Del(name)
+	}
+	return clean
+}
+
+// DefaultReadHeaderTimeout is used when FrameworkOptions.ReadHeaderTimeout is zero.
+const DefaultReadHeaderTimeout = 10 * time.Second
+
+// IdleTimeout closes idle keep-alive connections. WriteTimeout is not set on purpose:
+// statsviz streams over a WebSocket.
+const IdleTimeout = 120 * time.Second
+
+// ReadHeaderTimeoutOrDefault returns the configured read-header timeout or the default.
+func (o FrameworkOptions) ReadHeaderTimeoutOrDefault() time.Duration {
+	if o.ReadHeaderTimeout <= 0 {
+		return DefaultReadHeaderTimeout
+	}
+	return o.ReadHeaderTimeout
 }
 
 func (w *WebServer) SetLogLevelResponse(ctx context.Context, current string) LoggerResponse {
@@ -199,7 +228,11 @@ func (w *WebServer) SetFrameworkResponse(ctx context.Context, current string) (F
 
 	response.FrameworkCurrent = current
 
-	slog.DebugContext(ctx, "framework_not_changed", "from", response.FrameworkPrevious, "to", response.FrameworkCurrent)
+	outcome := "framework_not_changed"
+	if response.FrameworkPrevious != response.FrameworkCurrent {
+		outcome = "framework_changed"
+	}
+	slog.DebugContext(ctx, outcome, "from", response.FrameworkPrevious, "to", response.FrameworkCurrent)
 
 	return response, nil
 }

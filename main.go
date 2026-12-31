@@ -43,6 +43,7 @@ func main() {
 	devFlavor := flag.String("dev-flavor", loggergo.Types.DevFlavorTint.String(), fmt.Sprintf("Dev flavor %s", loggergo.Types.AllDevFlavors()))
 	outPutType := flag.String("output-type", loggergo.Types.OutputConsole.String(), fmt.Sprintf("Output type %s", loggergo.Types.AllOutputTypes()))
 	shutdownTimeout := flag.Duration("shutdown-timeout", 10*time.Second, "time allowed for graceful shutdown")
+	readHeaderTimeout := flag.Duration("read-header-timeout", common.DefaultReadHeaderTimeout, "time a client may take to send request headers")
 	adminToken := flag.String("admin-token", "", "Bearer token required on /logger and /framework (empty = disabled)")
 	flag.Parse()
 
@@ -61,7 +62,7 @@ func main() {
 
 		_, err := profilego.InitWithConfig(ctx, profileGoConfig)
 		if err != nil {
-			slog.ErrorContext(ctx, "Failed to initialize profiling: %v", "error", err)
+			slog.ErrorContext(ctx, "Failed to initialize profiling", "error", err)
 			os.Exit(1)
 		}
 	}
@@ -125,14 +126,15 @@ func main() {
 	}
 
 	frameworkOptions := common.FrameworkOptions{
-		ListenAddr:      *listenAddr,
-		OtelEnabled:     *otelEnabled,
-		StatsvizEnabled: *statsvizEnabled,
-		Tracer:          tracer,
-		LogLevelConfig:  logLevelConfig,
-		TraceProvider:   traceProvider,
-		AdminToken:      *adminToken,
-		ShutdownTimeout: *shutdownTimeout,
+		ListenAddr:        *listenAddr,
+		OtelEnabled:       *otelEnabled,
+		StatsvizEnabled:   *statsvizEnabled,
+		Tracer:            tracer,
+		LogLevelConfig:    logLevelConfig,
+		TraceProvider:     traceProvider,
+		AdminToken:        *adminToken,
+		ShutdownTimeout:   *shutdownTimeout,
+		ReadHeaderTimeout: *readHeaderTimeout,
 	}
 
 	// Create a channel to signal framework changes

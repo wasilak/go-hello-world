@@ -54,8 +54,10 @@ func (s *Server) setup(ctx context.Context) {
 	handler = sloghttp.New(slog.Default())(handler) // Logging middleware
 
 	s.Server = &http.Server{
-		Addr:    s.FrameworkOptions.ListenAddr,
-		Handler: handler,
+		Addr:              s.FrameworkOptions.ListenAddr,
+		ReadHeaderTimeout: s.FrameworkOptions.ReadHeaderTimeoutOrDefault(),
+		IdleTimeout:       common.IdleTimeout,
+		Handler:           handler,
 	}
 }
 
