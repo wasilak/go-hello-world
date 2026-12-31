@@ -9,7 +9,6 @@ import (
 	"github.com/arl/statsviz"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
-	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/riandyrn/otelchi"
 	slogchi "github.com/samber/slog-chi"
@@ -25,14 +24,6 @@ type Server struct {
 func (s *Server) handler() http.Handler {
 
 	r := chi.NewRouter()
-
-	// Register Go runtime metrics only if not already registered
-	goCollector := collectors.NewGoCollector()
-	processCollector := collectors.NewProcessCollector(collectors.ProcessCollectorOpts{})
-
-	// Use shared utility to prevent duplicate registration
-	common.RegisterCollectorIfNotRegistered(goCollector)
-	common.RegisterCollectorIfNotRegistered(processCollector)
 
 	r.Use(common.DefaultHTTPMetrics().Middleware(func(r *http.Request) string {
 		if rc := chi.RouteContext(r.Context()); rc != nil {

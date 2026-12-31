@@ -11,9 +11,8 @@ import (
 // on every setup (panic after a switch back); needs a once-guard. Owner decision, not in the task list.
 var knownMissing = map[string]bool{"fiber": true}
 
-// Go and process collectors come from the default registry, not from the
-// RegisterCollectorIfNotRegistered calls in the servers. This proves removing
-// those calls is safe.
+// Go and process collectors come from the default registry, so the servers
+// do not register them again.
 func TestMetricsContainRuntimeCollectors(t *testing.T) {
 	for _, framework := range testFrameworks {
 		t.Run(framework, func(t *testing.T) {
