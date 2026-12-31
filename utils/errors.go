@@ -88,7 +88,7 @@ var ErrorCounterVec = promauto.NewCounterVec(
 )
 
 // LogError logs the AppError using slog and updates metrics
-func (e *AppError) LogError(ctx interface{}) {
+func (e *AppError) LogError(ctx context.Context) {
 	// Update error metrics
 	ErrorCounterVec.WithLabelValues(string(e.Type), e.Message).Inc()
 
@@ -109,7 +109,7 @@ func (e *AppError) LogError(ctx interface{}) {
 	}
 
 	// Use slog to log the error with context
-	slog.ErrorContext(ctx.(context.Context), e.Error(), loggerAttrs...)
+	slog.ErrorContext(ctx, e.Error(), loggerAttrs...)
 }
 
 // IsConfigError checks if an error is of configuration type
