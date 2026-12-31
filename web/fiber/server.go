@@ -16,6 +16,8 @@ import (
 
 	"github.com/ansrivas/fiberprometheus/v2"
 	"github.com/gofiber/contrib/otelfiber/v2"
+	prom "github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
 
 	slogfiber "github.com/samber/slog-fiber"
 )
@@ -37,7 +39,11 @@ func (s *Server) setup(ctx context.Context) {
 	})
 
 	// Prometheus Middleware
-	prometheus := fiberprometheus.New(utils.GetAppName())
+	// A fresh registry per setup (the default one would panic on a second registration
+	// after a framework switch) that also serves the Go and process collectors.
+	registry := prom.NewRegistry()
+	registry.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	prometheus := fiberprometheus.NewWithRegistry(registry, utils.GetAppName(), "http", "", nil)
 	prometheus.RegisterAt(s.Server, "/metrics")
 	s.Server.Use(prometheus.Middleware)
 
