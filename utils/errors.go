@@ -49,17 +49,6 @@ func (e *AppError) Unwrap() error {
 	return e.Err
 }
 
-// NewAppError creates a new AppError instance
-func NewAppError(errType ErrorType, message string, err error) *AppError {
-	return &AppError{
-		Type:       errType,
-		Message:    message,
-		Err:        err,
-		OccurredAt: time.Now(),
-		Context:    make(map[string]interface{}),
-	}
-}
-
 // WrapError wraps an existing error with additional context
 func WrapError(err error, errType ErrorType, message string) *AppError {
 	return &AppError{
