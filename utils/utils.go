@@ -1,10 +1,6 @@
 package utils
 
-import (
-	"crypto/rand"
-	"encoding/hex"
-	"os"
-)
+import "os"
 
 func GetAppName() string {
 	appName := os.Getenv("OTEL_SERVICE_NAME")
@@ -15,14 +11,4 @@ func GetAppName() string {
 		}
 	}
 	return appName
-}
-
-func GenerateKey() (string, error) {
-	bytes := make([]byte, 32) //generate a random 32 byte key for AES-256
-	if _, err := rand.Read(bytes); err != nil {
-		return "", err
-	}
-
-	return hex.EncodeToString(bytes), nil //encode key in bytes to string for saving
-
 }

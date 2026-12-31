@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"os"
 
 	"github.com/wasilak/go-hello-world/utils"
 )
@@ -98,38 +97,4 @@ func sendJSONResponse(ctx context.Context, w http.ResponseWriter, data any, stat
 	w.WriteHeader(statusCode)
 	_, err = w.Write(append(body, '\n'))
 	return err
-}
-
-// GenericErrorHandler provides a standardized error handler
-func (f *RouteHandlerFactory) GenericErrorHandler(err error, path string, w http.ResponseWriter) {
-	// Use the new standardized error types
-	appErr := utils.WrapError(err, utils.RuntimeError, "route handler error")
-	appErr.AddContext("path", path)
-	appErr.LogError(context.Background()) // Use background context since original may be cancelled
-
-	http.Error(w, "Internal server error", http.StatusInternalServerError)
-}
-
-// ValidateRequest is a helper to validate incoming requests
-func (f *RouteHandlerFactory) ValidateRequest(r *http.Request, expectedMethod string) *utils.AppError {
-	if r.Method != expectedMethod {
-		err := utils.NewAppError(
-			utils.ValidationError,
-			"method not allowed",
-			nil,
-		)
-		err.AddContext("expected", expectedMethod)
-		err.AddContext("received", r.Method)
-		return err
-	}
-	return nil
-}
-
-// GetHostname returns the current hostname with error handling
-func (f *RouteHandlerFactory) GetHostname() (string, *utils.AppError) {
-	hostname, err := os.Hostname()
-	if err != nil {
-		return "", utils.WrapError(err, utils.RuntimeError, "failed to get hostname")
-	}
-	return hostname, nil
 }
