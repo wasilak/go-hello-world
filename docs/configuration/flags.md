@@ -78,6 +78,29 @@ This document provides a comprehensive reference for all command-line flags avai
 - **Description**: Profiling server address
 - **Example**: `--profiling-address=0.0.0.0:4040`
 
+### Server Timeouts and Shutdown
+
+#### `--shutdown-timeout`
+- **Type**: Duration
+- **Default**: `10s`
+- **Description**: Time allowed for graceful shutdown. On SIGINT or SIGTERM the application stops accepting connections and waits for requests in flight. Then it flushes spans, stops the profiler and closes the logger. All steps share this limit.
+- **Example**: `--shutdown-timeout=30s`
+
+#### `--read-header-timeout`
+- **Type**: Duration
+- **Default**: `10s`
+- **Description**: Time a client may take to send the request headers. A slower client is disconnected (protection against Slowloris). Idle keep-alive connections close after 120 seconds. No write timeout is set because statsviz uses a WebSocket. Fiber has no separate header timeout, so the value limits the whole request read.
+- **Example**: `--read-header-timeout=5s`
+
+### Access Control
+
+#### `--admin-token`
+- **Type**: String
+- **Default**: empty (disabled)
+- **Description**: Bearer token required on the routes that change state: `/logger` and `/framework`. A request without an `Authorization` header gets `401`. A request with a wrong token or scheme gets `403`. The routes `/`, `/health` and `/metrics` stay open.
+- **Example**: `--admin-token=s3cret`, then `curl -H "Authorization: Bearer s3cret" "http://host:3000/logger?level=debug"`
+- **Note**: A command-line value is visible in the process list. Use a secret manager or the container spec to pass it.
+
 ### Framework Configuration
 
 #### `--web-framework`
@@ -114,4 +137,13 @@ go run main.go --web-framework=gin
 - `--log-level` values are case-insensitive and validated against supported levels
 - `--log-format` must be one of the supported formats
 - `--profiling-address` must be a valid host:port combination
-- `--web-framework` must be one of the supported web frameworks
+- `--web-framework` must be one of the supported web frameworks. An unknown value prints the allowed names to stderr and exits with code 2 before anything starts.
+- `--shutdown-timeout` and `--read-header-timeout` use Go duration syntax (`500ms`, `10s`, `2m`)
+- If the listen address is busy, the application logs the error and exits with code 1
+
+## State-changing GET routes
+
+`GET /logger?level=<level>` and `GET /framework?name=<framework>` change the state of the running process. This is kept for backward compatibility. A browser prefetch, a crawler or a link in a page can trigger them. Without `--admin-token` anyone who can reach the port can change the log level or switch the framework.
+
+- Run the service on a private network, or set `--admin-token`.
+- `GET /framework?name=<unknown>` returns `400` with `{"error":"unknown framework","allowed":[...]}`. The process keeps running.

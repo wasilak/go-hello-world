@@ -77,15 +77,18 @@ graph TB
 ### Web Frameworks Layer
 The application supports multiple web frameworks through a common abstraction:
 
-- **Gorilla**: Uses gorilla/mux router with graceful shutdown using sync.WaitGroup
+- **Gorilla**: Uses gorilla/mux router on the shared net/http runner
 - **Echo**: Uses echo framework with middleware approach
-- **Gin**: Uses gin framework with recovery and logging middleware
-- **Chi**: Uses chi router with graceful shutdown patterns
+- **Gin**: Uses gin framework with recovery and logging middleware, on the shared net/http runner
+- **Chi**: Uses chi router on the shared net/http runner
 - **Fiber**: Uses fiber framework (Express.js inspired) with fasthttp
 
 ### Common Layer
 - **Common Interfaces**: Defines shared interfaces across frameworks
-- **Route Handler Factory**: Provides framework-agnostic route handler generation
+- **Route Handler Factory**: One set of `http.HandlerFunc` handlers for `/`, `/health`, `/logger` and `/framework`. Gorilla and chi use them directly. Gin uses `gin.WrapF`, echo uses `echo.WrapHandler` and fiber uses `adaptor.HTTPHandler`.
+- **HTTP Runner** (`web/common/httprunner.go`): One `Start`, `Stop` and `Addr` for the servers built on `net/http` (gorilla, chi, gin). `Start` builds the handler, binds the listener and returns the listen error. Echo and fiber keep thin wrappers because they own their servers.
+- **Server Registry** (`web/registry.go`): An ordered list of name and factory. It replaces the `switch` in `RunWebServer`. The flag, the `/framework` route and the error messages take the allowed names from it.
+- **HTTP Metrics** (`web/common/httpmetrics.go`): One middleware for chi and gorilla.
 - **Web Server**: Base server functionality shared across implementations
 
 ### Observability Layer
@@ -113,6 +116,16 @@ type FrameworkOptions struct {
     Tracer          trace.Tracer
     LogLevelConfig  *slog.LevelVar
     TraceProvider   trace.TracerProvider
+    AdminToken      string        // empty = disabled
+    AppCtx          context.Context
+    ShutdownTimeout time.Duration // zero = 10s
+    ReadHeaderTimeout time.Duration // zero = 10s
+}
+
+type WebServerInterface interface {
+    Start(ctx context.Context) error // binds the address, returns the listen error
+    Stop(ctx context.Context)
+    Addr() string                    // bound address
 }
 ```
 
@@ -120,7 +133,19 @@ type FrameworkOptions struct {
 - `SetMainResponse()`: Creates standardized response for the main endpoint
 - `SetLogLevelResponse()`: Handles logging level changes
 - `SetFrameworkResponse()`: Handles framework switching
-- Route handlers are now standardized using the RouteHandlerFactory
+- `AdminStatus()`: Checks the bearer token for `/logger` and `/framework` (0, 401 or 403)
+- Route handlers are standardized using the RouteHandlerFactory. `/` drops the `Authorization`, `Cookie`, `Proxy-Authorization` and `Set-Cookie` request headers from its output.
+
+## Shutdown
+
+`main` uses `signal.NotifyContext` for SIGINT and SIGTERM. When the context is cancelled, the steps run in this order, with one deadline (`--shutdown-timeout`) and a context that is detached from the cancelled one:
+
+1. `RunWebServer` stops the active web server and drains requests in flight. `main` waits for it to return.
+2. The tracer provider shuts down and flushes spans.
+3. The profiler stops.
+4. The logger shuts down last, so the other steps can still log.
+
+If a server cannot start (for example the port is in use), `RunWebServer` returns the error and the process exits with code 1. No package under `web/` calls `os.Exit`.
 
 ## Observability Integration Patterns
 
@@ -135,7 +160,7 @@ type FrameworkOptions struct {
 - Tracer passed through framework options
 
 ### Metrics
-- Prometheus metrics collection for HTTP requests
+- Prometheus metrics collection for HTTP requests. Metric names per framework: see [metrics](../usage/metrics.md)
 - Framework-specific middleware for request timing and counting
 - Runtime metrics added for Go application insights
 
@@ -158,7 +183,7 @@ The application uses both command-line flags and environment variables for confi
 
 - **Command-Line Flags**: Primary configuration method
 - **Environment Variables**: Fallback and service identification
-- **Runtime Configuration**: Framework switching via channel communication
+- **Runtime Configuration**: Framework switching via channel communication. A request for an unknown name is rejected with `400` before it reaches the channel. A send does not block once the application stops.
 
 ## Error Handling Architecture
 
