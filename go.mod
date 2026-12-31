@@ -3,7 +3,6 @@ module github.com/wasilak/go-hello-world
 go 1.27.5
 
 require (
-	github.com/766b/chi-prometheus v0.0.0-20211217152057-87afa9aa2ca8
 	github.com/ansrivas/fiberprometheus/v2 v2.18.0
 	github.com/arl/statsviz v0.8.2
 	github.com/gin-contrib/gzip v1.2.12
@@ -53,7 +52,6 @@ require (
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.17 // indirect
 	github.com/gin-contrib/sse v1.1.2 // indirect
-	github.com/go-chi/chi v1.5.5 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect

@@ -26,7 +26,7 @@ func (s *Server) setup(ctx context.Context) {
 	router := mux.NewRouter()
 
 	// Prometheus middleware and metrics endpoint
-	router.Use(prometheusMiddleware)
+	router.Use(common.DefaultHTTPMetrics().Middleware(routeTemplate))
 	router.Path("/metrics").Handler(promhttp.Handler())
 
 	// Application-specific routes

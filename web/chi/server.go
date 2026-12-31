@@ -8,7 +8,6 @@ import (
 	"strings"
 	"sync"
 
-	chiprometheus "github.com/766b/chi-prometheus"
 	"github.com/arl/statsviz"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -26,8 +25,6 @@ type Server struct {
 	*common.WebServer
 }
 
-var promMiddleware func(next http.Handler) http.Handler
-
 func (s *Server) setup() {
 
 	r := chi.NewRouter()
@@ -40,10 +37,12 @@ func (s *Server) setup() {
 	common.RegisterCollectorIfNotRegistered(goCollector)
 	common.RegisterCollectorIfNotRegistered(processCollector)
 
-	if promMiddleware == nil {
-		promMiddleware = chiprometheus.NewMiddleware(strings.ReplaceAll(utils.GetAppName(), "-", "_"))
-	}
-	r.Use(promMiddleware)
+	r.Use(common.DefaultHTTPMetrics().Middleware(func(r *http.Request) string {
+		if rc := chi.RouteContext(r.Context()); rc != nil {
+			return rc.RoutePattern()
+		}
+		return ""
+	}))
 
 	// OpenTelemetry Middleware
 	if s.FrameworkOptions.OtelEnabled {
