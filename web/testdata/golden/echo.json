@@ -1,0 +1,86 @@
+{
+  "/": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "framework": "echo",
+      "request": {
+        "headers": {
+          "Accept-Encoding": [
+            "gzip"
+          ],
+          "Connection": [
+            "close"
+          ],
+          "User-Agent": [
+            "Go-http-client/1.1"
+          ]
+        },
+        "host": "\u003caddr\u003e",
+        "method": "GET",
+        "proto": "HTTP/1.1",
+        "remote_addr": "\u003caddr\u003e",
+        "request_uri": "/",
+        "url": {
+          "ForceQuery": false,
+          "Fragment": "",
+          "Host": "",
+          "OmitHost": false,
+          "Opaque": "",
+          "Path": "/",
+          "RawFragment": "",
+          "RawPath": "",
+          "RawQuery": "",
+          "Scheme": "",
+          "User": null
+        },
+        "user_agent": "Go-http-client/1.1"
+      }
+    }
+  },
+  "/framework?name=bogus": {
+    "status": 400,
+    "content_type": "application/json",
+    "body": {
+      "allowed": [
+        "gorilla",
+        "echo",
+        "gin",
+        "chi",
+        "fiber"
+      ],
+      "error": "unknown framework"
+    }
+  },
+  "/framework?name=echo": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "framework_current": "echo",
+      "framework_previous": "echo"
+    }
+  },
+  "/health": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "status": "ok"
+    }
+  },
+  "/logger?level=debug": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "log_level_current": "INFO",
+      "log_level_previous": "DEBUG"
+    }
+  },
+  "/logger?level=info": {
+    "status": 200,
+    "content_type": "application/json",
+    "body": {
+      "log_level_current": "INFO",
+      "log_level_previous": "INFO"
+    }
+  }
+}
