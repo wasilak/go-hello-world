@@ -138,19 +138,24 @@ func main() {
 	// Create a channel to signal framework changes
 	common.FrameworkChannel = make(chan string)
 
+	var webErr error
 	webDone := make(chan struct{})
 	go func() {
 		defer close(webDone)
-		web.RunWebServer(ctx, frameworkOptions)
+		webErr = web.RunWebServer(ctx, frameworkOptions)
 	}()
 
 	select {
 	case common.FrameworkChannel <- *webFramework:
 	case <-ctx.Done():
+	case <-webDone:
 	}
 
-	// Wait for SIGINT or SIGTERM
-	<-ctx.Done()
+	// Wait for SIGINT or SIGTERM, or for the web server to fail
+	select {
+	case <-ctx.Done():
+	case <-webDone:
+	}
 	slog.InfoContext(ctx, "Application exiting")
 
 	// RunWebServer stops the web server with its own shutdown context; wait for it.
@@ -168,4 +173,9 @@ func main() {
 	}
 	steps = append(steps, shutdownStep{"logger", loggergo.ShutdownContext})
 	shutdown(ctx, *shutdownTimeout, steps...)
+
+	if webErr != nil {
+		stop() // os.Exit skips the deferred stop
+		os.Exit(1)
+	}
 }

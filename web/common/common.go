@@ -117,8 +117,12 @@ type WebServer struct {
 }
 
 type WebServerInterface interface {
-	Start(context.Context)
+	// Start binds the listen address and serves in the background.
+	// It returns an error when the address cannot be bound.
+	Start(ctx context.Context) error
 	Stop(ctx context.Context)
+	// Addr returns the bound address (useful with port 0), empty before Start succeeded.
+	Addr() string
 }
 
 // Create a channel to signal framework changes

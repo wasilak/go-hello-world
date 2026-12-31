@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -15,7 +16,10 @@ import (
 	"golang.org/x/text/language"
 )
 
-func RunWebServer(ctx context.Context, frameworkOptions common.FrameworkOptions) {
+// RunWebServer starts the framework sent on common.FrameworkChannel and restarts
+// it on every switch, until ctx is cancelled. It returns nil after a clean stop
+// and an error when a server cannot start (for example the port is in use).
+func RunWebServer(ctx context.Context, frameworkOptions common.FrameworkOptions) error {
 	caser := cases.Title(language.English)
 	frameworkOptions.AppCtx = ctx
 
@@ -40,7 +44,7 @@ func RunWebServer(ctx context.Context, frameworkOptions common.FrameworkOptions)
 				slog.DebugContext(ctx, "Shutting down server before exiting")
 				stop(server)
 			}
-			return
+			return nil
 
 		case webFramework := <-common.FrameworkChannel:
 			if !common.IsValidFramework(webFramework) {
@@ -79,7 +83,10 @@ func RunWebServer(ctx context.Context, frameworkOptions common.FrameworkOptions)
 
 			// Start the new server
 			if server != nil {
-				server.Start(ctx)
+				if err := server.Start(ctx); err != nil {
+					slog.ErrorContext(ctx, "Failed to start web server", "type", caser.String(webFramework), "error", err)
+					return fmt.Errorf("start %s server: %w", webFramework, err)
+				}
 				isRunning = true
 			}
 		}
