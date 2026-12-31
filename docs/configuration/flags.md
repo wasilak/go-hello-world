@@ -4,7 +4,27 @@ This document provides a comprehensive reference for all command-line flags avai
 
 ## Available Flags
 
-### Server Configuration
+#### Cache demo
+
+The `/cache` route exists only when a cache is configured. It shows [cachego](https://github.com/wasilak/cachego): the first request loads a value, the next ones read it from the cache until it expires. The reply is `{"value":"<hostname>","loaded_at":"<time>"}`, and `loaded_at` stays the same while the entry is cached.
+
+#### `--cache-type`
+- **Type**: String
+- **Default**: empty (the route is off)
+- **Description**: cachego backend: `memory`, `file`, `redis` or `valkey`
+- **Example**: `--cache-type=memory`
+
+#### `--cache-address`
+- **Type**: String
+- **Default**: `127.0.0.1:6379`
+- **Description**: Redis or Valkey address, used with `--cache-type=redis` or `valkey`
+
+#### `--cache-ttl`
+- **Type**: Duration string
+- **Default**: `1m`
+- **Description**: How long `/cache` keeps its value
+
+## Server Configuration
 
 #### `--listen-addr`
 - **Type**: String
@@ -37,6 +57,12 @@ This document provides a comprehensive reference for all command-line flags avai
 - **Default**: `console`
 - **Description**: Output type for logging (options: console, file, fanout)
 - **Example**: `--output-type=file`
+
+#### `--log-redact-keys`
+- **Type**: String (comma separated)
+- **Default**: `authorization,cookie,set-cookie,proxy-authorization,password,token,api_key`
+- **Description**: Log attribute keys whose values are replaced with `[REDACTED]` (loggergo `RedactKeys`). Keys match without regard to case, at any depth. Message text and error strings are not scanned. An empty value turns it off.
+- **Example**: `--log-redact-keys=authorization,session`
 
 ### Observability Configuration
 
