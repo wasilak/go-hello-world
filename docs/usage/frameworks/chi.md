@@ -10,8 +10,8 @@ Chi is a lightweight, idiomatic and composable router for building Go HTTP servi
 
 - **Composable Middleware**: Supports functional composition of middleware
 - **URL Parameters**: Robust URL parameter extraction and routing
-- **Graceful Shutdown**: Built-in support with sync.WaitGroup similar to Gorilla
-- **Chi Prometheus**: Uses chi-prometheus for metrics collection
+- **Graceful Shutdown**: Through the shared net/http runner
+- **Prometheus**: Uses the shared net/http metrics middleware (see [metrics](../metrics.md))
 - **Standard HTTP Package**: Built on net/http for compatibility
 
 ## Performance Characteristics
@@ -65,6 +65,6 @@ All frameworks provide the same standard endpoints:
 
 ### Common Issues
 - Ensure proper middleware ordering in the chain
-- Check sync.WaitGroup usage during shutdown
+- If shutdown takes too long, check requests that never finish and `--shutdown-timeout`
 - Verify route pattern matching for complex URLs
 - Monitor for context cancellation issues

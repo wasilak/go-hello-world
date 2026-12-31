@@ -1,0 +1,34 @@
+# Prometheus Metrics
+
+`GET /metrics` serves the default Prometheus registry. `<app>` is the application name with `-` replaced by `_`. The name comes from `OTEL_SERVICE_NAME`, then `APP_NAME`, then `go-hello-world` (so `go_hello_world`).
+
+## Request metrics per framework
+
+| Framework | Metric | Labels |
+|-----------|--------|--------|
+| gorilla, chi | `<app>_http_requests_total` | `method`, `route`, `status` |
+| gorilla, chi | `<app>_http_request_duration_seconds` (histogram) | `method`, `route`, `status` |
+| echo | `<app>_requests_total` and related echoprometheus metrics | set by echo-contrib |
+| gin | `<app>_requests_total` and related go-gin-prometheus metrics | set by go-gin-prometheus |
+| fiber | metrics of `fiberprometheus` | set by fiberprometheus |
+
+`route` is the route template (for example `/items/{id}`), not the raw path. A request that matches no route is recorded as `unmatched`.
+
+## Renamed metrics
+
+The chi and gorilla metrics changed when `chi-prometheus` was replaced by one shared middleware. Update dashboards and alerts.
+
+| Framework | Old name and labels | New name and labels |
+|-----------|---------------------|---------------------|
+| chi | `<app>_requests_total{code,method,path}` | `<app>_http_requests_total{method,route,status}` |
+| chi | `<app>_request_duration_milliseconds{code,method,path}` | `<app>_http_request_duration_seconds{method,route,status}` (seconds, not milliseconds) |
+| gorilla | `<app>_requests_count_total{path,host}` | `<app>_http_requests_total{method,route,status}` |
+| gorilla | `<app>_http_duration_seconds{path}` | `<app>_http_request_duration_seconds{method,route,status}` |
+
+## Echo
+
+Echo request metrics were missing from `/metrics` because the middleware used a private registry. They are now on the default registry, for example `<app>_requests_total`.
+
+## Runtime metrics
+
+Go runtime (`go_*`) and process (`process_*`) metrics come from the default registry. They appear on gorilla, echo, gin and chi. Fiber serves its own registry, so it does not expose them.

@@ -9,15 +9,15 @@ Gorilla is a toolkit of packages for writing web applications in Go. The impleme
 ## Unique Features
 
 - **Robust Routing**: Uses gorilla/mux router with advanced pattern matching
-- **Graceful Shutdown**: Implements graceful shutdown using sync.WaitGroup for proper request handling during shutdown
-- **Middleware Pipeline**: Custom Prometheus middleware with request duration and count metrics
+- **Graceful Shutdown**: The shared net/http runner drains requests in flight within `--shutdown-timeout`
+- **Middleware Pipeline**: Shared Prometheus middleware with request count and duration (see [metrics](../metrics.md))
 - **OpenTelemetry Integration**: Full tracing support with otelmux middleware
 
 ## Performance Characteristics
 
 - Good performance with established routing
-- sync.WaitGroup ensures all requests complete during shutdown
-- Custom Prometheus metrics collection
+- Requests in flight complete during shutdown
+- Shared Prometheus metrics middleware
 - Memory efficient for typical request loads
 
 ## Configuration Examples
@@ -56,13 +56,13 @@ All frameworks provide the same standard endpoints:
 ## Best Practices
 
 - Use gorilla/mux for complex route patterns
-- Leverage sync.WaitGroup for graceful shutdown during deployment
-- Monitor custom Prometheus metrics for performance tuning
+- Set `--shutdown-timeout` longer than your slowest request
+- Monitor the Prometheus request metrics for performance tuning
 - Enable OpenTelemetry for distributed tracing in microservices
 
 ## Troubleshooting
 
 ### Common Issues
-- Ensure sync.WaitGroup is properly managed during shutdown
+- If shutdown takes too long, check requests that never finish and `--shutdown-timeout`
 - Check Prometheus metrics for routing performance
 - Verify middleware order in the chain
