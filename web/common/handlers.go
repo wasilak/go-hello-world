@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"strings"
 
 	"github.com/wasilak/go-hello-world/utils"
 )
@@ -23,123 +22,82 @@ func NewRouteHandlerFactory(ws *WebServer) *RouteHandlerFactory {
 	}
 }
 
-// MainRouteHandler returns a standardized main route handler
+// MainRouteHandler serves "/".
 func (f *RouteHandlerFactory) MainRouteHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
-		ctx, span := f.WebServer.FrameworkOptions.Tracer.Start(ctx, "mainRoute")
-		defer span.End()
-
-		response := f.WebServer.SetMainResponse(ctx, r)
-
-		if err := sendJSONResponse(ctx, w, response, http.StatusOK); err != nil {
-			// Use the new standardized error types
-			appErr := utils.WrapError(err, utils.RuntimeError, "failed to send main route response")
-			appErr.AddContext("path", r.URL.Path)
-			appErr.LogError(ctx)
-		}
+		f.send(ctx, w, r, f.WebServer.SetMainResponse(ctx, r), http.StatusOK)
 	}
 }
 
-// HealthRouteHandler returns a standardized health route handler
+// HealthRouteHandler serves "/health".
 func (f *RouteHandlerFactory) HealthRouteHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
-		ctx, span := f.WebServer.FrameworkOptions.Tracer.Start(ctx, "healthRoute")
-		defer span.End()
-
-		response := HealthResponse{
-			Status: "healthy",
-		}
-
-		if err := sendJSONResponse(ctx, w, response, http.StatusOK); err != nil {
-			// Use the new standardized error types
-			appErr := utils.WrapError(err, utils.RuntimeError, "failed to send health route response")
-			appErr.AddContext("path", r.URL.Path)
-			appErr.LogError(ctx)
-		}
+		slog.DebugContext(ctx, "healthHandler called")
+		f.send(ctx, w, r, HealthResponse{Status: "ok"}, http.StatusOK)
 	}
 }
 
-// LoggerRouteHandler returns a standardized logger route handler
+// LoggerRouteHandler serves "/logger?level=<level>".
 func (f *RouteHandlerFactory) LoggerRouteHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
-		ctx, span := f.WebServer.FrameworkOptions.Tracer.Start(ctx, "loggerRoute")
-		defer span.End()
-
-		var req struct {
-			Level string `json:"level"`
-		}
-
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			// Use the new standardized error types
-			appErr := utils.WrapError(err, utils.ValidationError, "invalid JSON in logger route request")
-			appErr.AddContext("path", r.URL.Path)
-			appErr.LogError(ctx)
-
-			http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		if !f.authorized(ctx, w, r) {
 			return
 		}
-
-		response := f.WebServer.SetLogLevelResponse(ctx, strings.ToUpper(req.Level))
-
-		if err := sendJSONResponse(ctx, w, response, http.StatusOK); err != nil {
-			// Use the new standardized error types
-			appErr := utils.WrapError(err, utils.RuntimeError, "failed to send logger route response")
-			appErr.AddContext("path", r.URL.Path)
-			appErr.LogError(ctx)
-		}
+		f.send(ctx, w, r, f.WebServer.SetLogLevelResponse(ctx, r.URL.Query().Get("level")), http.StatusOK)
 	}
 }
 
-// SwitchRouteHandler returns a standardized framework switch route handler
+// SwitchRouteHandler serves "/framework?name=<framework>".
 func (f *RouteHandlerFactory) SwitchRouteHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
-		ctx, span := f.WebServer.FrameworkOptions.Tracer.Start(ctx, "switchRoute")
-		defer span.End()
-
-		var req struct {
-			Framework string `json:"framework"`
-		}
-
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			// Use the new standardized error types
-			appErr := utils.WrapError(err, utils.ValidationError, "invalid JSON in switch route request")
-			appErr.AddContext("path", r.URL.Path)
-			appErr.LogError(ctx)
-
-			http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		if !f.authorized(ctx, w, r) {
 			return
 		}
-
-		response, err := f.WebServer.SetFrameworkResponse(ctx, req.Framework)
+		response, err := f.WebServer.SetFrameworkResponse(ctx, r.URL.Query().Get("name"))
 		if err != nil {
-			_ = sendJSONResponse(ctx, w, UnknownFrameworkResponse(), http.StatusBadRequest)
+			f.send(ctx, w, r, UnknownFrameworkResponse(), http.StatusBadRequest)
 			return
 		}
-
-		if err := sendJSONResponse(ctx, w, response, http.StatusOK); err != nil {
-			// Use the new standardized error types
-			appErr := utils.WrapError(err, utils.RuntimeError, "failed to send switch route response")
-			appErr.AddContext("path", r.URL.Path)
-			appErr.LogError(ctx)
-		}
+		f.send(ctx, w, r, response, http.StatusOK)
 	}
 }
 
-// sendJSONResponse is a helper function to send JSON responses consistently
-func sendJSONResponse(ctx context.Context, w http.ResponseWriter, data interface{}, statusCode int) error {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(statusCode)
+// authorized answers 401 or 403 and returns false when the admin token check fails.
+func (f *RouteHandlerFactory) authorized(ctx context.Context, w http.ResponseWriter, r *http.Request) bool {
+	status := f.WebServer.AdminStatus(r.Header.Get("Authorization"))
+	if status == 0 {
+		return true
+	}
+	f.send(ctx, w, r, ErrorResponse{Error: http.StatusText(status)}, status)
+	return false
+}
 
-	if err := json.NewEncoder(w).Encode(data); err != nil {
+// send writes a JSON response and logs a failure with the request path.
+func (f *RouteHandlerFactory) send(ctx context.Context, w http.ResponseWriter, r *http.Request, data any, status int) {
+	if err := sendJSONResponse(ctx, w, data, status); err != nil {
+		appErr := utils.WrapError(err, utils.RuntimeError, "failed to send JSON response")
+		appErr.AddContext("path", r.URL.Path)
+		appErr.LogError(ctx)
+	}
+}
+
+// sendJSONResponse encodes before writing, so an encoding error can still become a 500.
+func sendJSONResponse(ctx context.Context, w http.ResponseWriter, data any, statusCode int) error {
+	body, err := json.Marshal(data)
+	if err != nil {
 		slog.ErrorContext(ctx, "Error encoding JSON response", "error", err)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return err
 	}
 
-	return nil
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+	_, err = w.Write(append(body, '\n'))
+	return err
 }
 
 // GenericErrorHandler provides a standardized error handler

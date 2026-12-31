@@ -22,7 +22,6 @@ require (
 	github.com/samber/slog-gin v1.21.1
 	github.com/samber/slog-http v1.12.1
 	github.com/stretchr/testify v1.12.1
-	github.com/valyala/fasthttp v1.85.0
 	github.com/wasilak/loggergo v1.11.0
 	github.com/wasilak/otelgo v1.7.0
 	github.com/wasilak/profilego v1.7.1
@@ -98,6 +97,7 @@ require (
 	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
 	github.com/ugorji/go/codec v1.3.2 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
+	github.com/valyala/fasthttp v1.85.0 // indirect
 	github.com/valyala/fasttemplate v1.2.2 // indirect
 	github.com/xybor-x/enum v1.4.0 // indirect
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect

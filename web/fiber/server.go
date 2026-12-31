@@ -62,10 +62,11 @@ func (s *Server) setup(ctx context.Context) {
 	s.Server.Use(slogfiber.New(slog.Default()))
 
 	// Define Routes
-	s.Server.Get("/", s.mainRoute)
-	s.Server.Get("/health", s.healthRoute)
-	s.Server.Get("/logger", s.loggerRoute)
-	s.Server.Get("/framework", s.switchRoute)
+	h := common.NewRouteHandlerFactory(s.WebServer)
+	s.Server.Get("/", adaptor.HTTPHandler(h.MainRouteHandler()))
+	s.Server.Get("/health", adaptor.HTTPHandler(h.HealthRouteHandler()))
+	s.Server.Get("/logger", adaptor.HTTPHandler(h.LoggerRouteHandler()))
+	s.Server.Get("/framework", adaptor.HTTPHandler(h.SwitchRouteHandler()))
 
 	// Optional Statviz
 	if s.FrameworkOptions.StatsvizEnabled {

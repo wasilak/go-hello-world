@@ -55,10 +55,11 @@ func (s *Server) handler() http.Handler {
 	r.Use(slogchi.New(slog.Default()))
 
 	// Define Routes
-	r.Get("/", s.mainRoute)
-	r.Get("/health", s.healthRoute)
-	r.Get("/logger", s.loggerRoute)
-	r.Get("/framework", s.switchRoute)
+	h := common.NewRouteHandlerFactory(s.WebServer)
+	r.Get("/", h.MainRouteHandler())
+	r.Get("/health", h.HealthRouteHandler())
+	r.Get("/logger", h.LoggerRouteHandler())
+	r.Get("/framework", h.SwitchRouteHandler())
 	r.Handle("/metrics", promhttp.Handler())
 
 	// Optional Statviz
