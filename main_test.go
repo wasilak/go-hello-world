@@ -158,3 +158,28 @@ func TestSIGTERMExitsZero(t *testing.T) {
 		t.Fatal("process did not exit after SIGTERM")
 	}
 }
+
+// A busy listen address must stop the app with exit code 1 and a clear message (defect 4.4).
+func TestBusyPortExitsOne(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "app")
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, bin, "-listen-addr", l.Addr().String()).CombinedOutput()
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
+		t.Fatalf("err = %v, want exit code 1\n%s", err, out)
+	}
+	if !strings.Contains(string(out), "address already in use") {
+		t.Errorf("output does not explain the failure:\n%s", out)
+	}
+}

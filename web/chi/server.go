@@ -2,11 +2,12 @@ package chi
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
-	"os"
 	"strings"
-	"sync"
 
 	"github.com/arl/statsviz"
 	"github.com/go-chi/chi/v5"
@@ -21,7 +22,7 @@ import (
 
 type Server struct {
 	Server *http.Server
-	wg     sync.WaitGroup
+	addr   string
 	*common.WebServer
 }
 
@@ -82,31 +83,41 @@ func (s *Server) setup() {
 	}
 }
 
-func (s *Server) Start(ctx context.Context) {
+// Start sets the server up, binds the listen address and serves in the background.
+// A listen error (for example port in use) is returned, not swallowed.
+func (s *Server) Start(ctx context.Context) error {
 	s.MU.Lock()
 	defer s.MU.Unlock()
 
-	s.wg.Add(1)
-
 	if s.Running {
 		slog.DebugContext(ctx, "Web server is already running")
-		return
+		return nil
 	}
 
-	go func() {
-		defer s.wg.Done()
+	s.setup()
 
-		if s.Server == nil {
-			s.setup()
-		}
-		slog.DebugContext(ctx, "Starting server", "address", s.FrameworkOptions.ListenAddr)
-		if err := s.Server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+	ln, err := net.Listen("tcp", s.FrameworkOptions.ListenAddr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", s.FrameworkOptions.ListenAddr, err)
+	}
+	s.addr = ln.Addr().String()
+
+	slog.DebugContext(ctx, "Starting server", "address", s.addr)
+	go func() {
+		if err := s.Server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.ErrorContext(ctx, "Server exited with error", "error", err)
-			os.Exit(1)
 		}
 	}()
 
 	s.Running = true
+	return nil
+}
+
+// Addr returns the bound address, empty before Start succeeded.
+func (s *Server) Addr() string {
+	s.MU.Lock()
+	defer s.MU.Unlock()
+	return s.addr
 }
 
 // Stop gracefully stops the web server.

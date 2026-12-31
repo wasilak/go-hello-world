@@ -2,7 +2,10 @@ package echo
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -25,6 +28,7 @@ var (
 
 type Server struct {
 	Server *echo.Echo
+	addr   string
 	*common.WebServer
 }
 
@@ -90,22 +94,42 @@ func (s *Server) setup() {
 	}
 }
 
-func (s *Server) Start(ctx context.Context) {
+// Start sets the server up, binds the listen address and serves in the background.
+// A listen error (for example port in use) is returned, not swallowed.
+func (s *Server) Start(ctx context.Context) error {
 	s.MU.Lock()
 	defer s.MU.Unlock()
 
 	if s.Running {
 		slog.DebugContext(ctx, "Web server is already running")
-		return
+		return nil
 	}
 
+	s.setup()
+
+	ln, err := net.Listen("tcp", s.FrameworkOptions.ListenAddr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", s.FrameworkOptions.ListenAddr, err)
+	}
+	s.addr = ln.Addr().String()
+	s.Server.Listener = ln
+
+	slog.DebugContext(ctx, "Starting server", "address", s.addr)
 	go func() {
-		s.setup()
-		slog.DebugContext(ctx, "Starting server", "address", s.FrameworkOptions.ListenAddr)
-		s.Server.Start(s.FrameworkOptions.ListenAddr)
+		if err := s.Server.Start(s.addr); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.ErrorContext(ctx, "Server exited with error", "error", err)
+		}
 	}()
 
 	s.Running = true
+	return nil
+}
+
+// Addr returns the bound address, empty before Start succeeded.
+func (s *Server) Addr() string {
+	s.MU.Lock()
+	defer s.MU.Unlock()
+	return s.addr
 }
 
 // Stop gracefully stops the web server.

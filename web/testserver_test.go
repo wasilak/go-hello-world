@@ -63,7 +63,7 @@ func newTestServer(framework, addr string, opts ...func(*common.FrameworkOptions
 
 // freeAddr reserves a free localhost port and releases it.
 // shortcut: the port can be taken by another process between Close and Start;
-// startTestServer retries once. Task 4 makes Start return the real listener, drop this then.
+// only the RunWebServer tests use it, because they cannot read the bound address back.
 func freeAddr(t *testing.T) string {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -104,25 +104,18 @@ func startTestServer(t *testing.T, framework string, opts ...func(*common.Framew
 	t.Helper()
 	ctx := context.Background()
 
-	var lastErr error
-	for range 2 {
-		addr := freeAddr(t)
-		baseURL := "http://" + addr
-		server := newTestServer(framework, addr, opts...)
-		server.Start(ctx)
-
-		if err := waitHealthy(baseURL, 5*time.Second); err != nil {
-			lastErr = err
-			stopWithTimeout(ctx, server)
-			continue
-		}
-
-		stop := func() { stopWithTimeout(ctx, server) }
-		t.Cleanup(stop)
-		return baseURL, stop
+	server := newTestServer(framework, "127.0.0.1:0", opts...)
+	if err := server.Start(ctx); err != nil {
+		t.Fatalf("start %s: %v", framework, err)
 	}
-	t.Fatalf("start %s: %v", framework, lastErr)
-	return "", nil
+	baseURL := "http://" + server.Addr()
+	stop := func() { stopWithTimeout(ctx, server) }
+	t.Cleanup(stop)
+
+	if err := waitHealthy(baseURL, 5*time.Second); err != nil {
+		t.Fatalf("start %s: %v", framework, err)
+	}
+	return baseURL, stop
 }
 
 func stopWithTimeout(ctx context.Context, server common.WebServerInterface) {
