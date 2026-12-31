@@ -6,12 +6,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/wasilak/go-hello-world/web/chi"
 	"github.com/wasilak/go-hello-world/web/common"
-	"github.com/wasilak/go-hello-world/web/echo"
-	"github.com/wasilak/go-hello-world/web/fiber"
-	"github.com/wasilak/go-hello-world/web/gin"
-	"github.com/wasilak/go-hello-world/web/gorilla"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 )
@@ -68,18 +63,7 @@ func RunWebServer(ctx context.Context, frameworkOptions common.FrameworkOptions)
 				FrameworkOptions: frameworkOptions,
 			}
 
-			switch webFramework {
-			case "gorilla":
-				server = &gorilla.Server{WebServer: &ws}
-			case "echo":
-				server = &echo.Server{WebServer: &ws}
-			case "chi":
-				server = &chi.Server{WebServer: &ws}
-			case "gin":
-				server = &gin.Server{WebServer: &ws}
-			case "fiber":
-				server = &fiber.Server{WebServer: &ws}
-			}
+			server, _ = NewServer(webFramework, &ws) // the name was validated above
 
 			// Start the new server
 			if server != nil {

@@ -13,6 +13,7 @@ import (
 // application is shutting down and nobody reads the channel.
 func TestSetFrameworkResponseDoesNotBlockAfterShutdown(t *testing.T) {
 	FrameworkChannel = make(chan string) // no reader
+	ValidFrameworks = []string{"gorilla", "echo"}
 	appCtx, cancel := context.WithCancel(context.Background())
 	ws := &WebServer{Framework: "gorilla", FrameworkOptions: FrameworkOptions{
 		Tracer:         noop.NewTracerProvider().Tracer("test"),

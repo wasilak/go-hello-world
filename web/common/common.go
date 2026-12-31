@@ -41,8 +41,8 @@ type ErrorResponse struct {
 }
 
 // ValidFrameworks lists the names accepted by the -web-framework flag and /framework.
-// Task 9 replaces it with the factory registry.
-var ValidFrameworks = []string{"gorilla", "echo", "gin", "chi", "fiber"}
+// Package web fills it from its server registry (common cannot import web).
+var ValidFrameworks []string
 
 // ErrUnknownFramework is returned for a name that is not in ValidFrameworks.
 var ErrUnknownFramework = errors.New("unknown framework")
