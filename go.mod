@@ -27,7 +27,7 @@ require (
 	github.com/samber/slog-http v1.12.1
 	github.com/stretchr/testify v1.12.1
 	github.com/valyala/fasthttp v1.85.0
-	github.com/wasilak/loggergo v1.11.0
+	github.com/wasilak/loggergo v1.12.0
 	github.com/wasilak/otelgo v1.7.0
 	github.com/wasilak/profilego v1.2.0
 	github.com/zsais/go-gin-prometheus v1.0.4
