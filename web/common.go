@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/wasilak/go-hello-world/web/chi"
 	"github.com/wasilak/go-hello-world/web/common"
@@ -16,6 +17,18 @@ import (
 
 func RunWebServer(ctx context.Context, frameworkOptions common.FrameworkOptions) {
 	caser := cases.Title(language.English)
+	frameworkOptions.AppCtx = ctx
+
+	timeout := frameworkOptions.ShutdownTimeout
+	if timeout <= 0 {
+		timeout = 10 * time.Second
+	}
+	// The shutdown context must outlive ctx: ctx is already cancelled when we stop on exit.
+	stop := func(server common.WebServerInterface) {
+		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		defer cancel()
+		server.Stop(stopCtx)
+	}
 	var server common.WebServerInterface
 	var isRunning bool
 
@@ -25,7 +38,7 @@ func RunWebServer(ctx context.Context, frameworkOptions common.FrameworkOptions)
 			// Context cancellation received, stop the server and exit
 			if isRunning && server != nil {
 				slog.DebugContext(ctx, "Shutting down server before exiting")
-				server.Stop(ctx)
+				stop(server)
 			}
 			return
 
@@ -38,7 +51,7 @@ func RunWebServer(ctx context.Context, frameworkOptions common.FrameworkOptions)
 			// Stop the currently running server if one exists
 			if isRunning && server != nil {
 				slog.DebugContext(ctx, "Stopping server", "type", caser.String(webFramework))
-				server.Stop(ctx)
+				stop(server)
 				isRunning = false
 			}
 
