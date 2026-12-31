@@ -2,10 +2,7 @@ package gin
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"strings"
 
@@ -21,8 +18,7 @@ import (
 )
 
 type Server struct {
-	Server *http.Server
-	addr   string
+	runner common.HTTPRunner
 	*common.WebServer
 }
 
@@ -35,7 +31,7 @@ func (sw slogWriter) Write(p []byte) (n int, err error) {
 	return len(p), nil
 }
 
-func (s *Server) setup() {
+func (s *Server) handler() http.Handler {
 	gin.DefaultWriter = slogWriter{}
 
 	// Register Go runtime metrics only if not already registered
@@ -98,69 +94,20 @@ func (s *Server) setup() {
 		// Add other specific paths as needed
 	}
 
-	s.Server = &http.Server{
-		Addr:              s.FrameworkOptions.ListenAddr,
-		ReadHeaderTimeout: s.FrameworkOptions.ReadHeaderTimeoutOrDefault(),
-		IdleTimeout:       common.IdleTimeout,
-		Handler:           r,
-	}
-
+	return r
 }
 
-// Start sets the server up, binds the listen address and serves in the background.
-// A listen error (for example port in use) is returned, not swallowed.
+// Start binds the listen address and serves in the background.
 func (s *Server) Start(ctx context.Context) error {
-	s.MU.Lock()
-	defer s.MU.Unlock()
-
-	if s.Running {
-		slog.DebugContext(ctx, "Web server is already running")
-		return nil
-	}
-
-	s.setup()
-
-	ln, err := net.Listen("tcp", s.FrameworkOptions.ListenAddr)
-	if err != nil {
-		return fmt.Errorf("listen on %s: %w", s.FrameworkOptions.ListenAddr, err)
-	}
-	s.addr = ln.Addr().String()
-
-	slog.DebugContext(ctx, "Starting server", "address", s.addr)
-	go func() {
-		if err := s.Server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			slog.ErrorContext(ctx, "Server exited with error", "error", err)
-		}
-	}()
-
-	s.Running = true
-	return nil
-}
-
-// Addr returns the bound address, empty before Start succeeded.
-func (s *Server) Addr() string {
-	s.MU.Lock()
-	defer s.MU.Unlock()
-	return s.addr
+	return s.runner.Start(ctx, s.WebServer, s.handler)
 }
 
 // Stop gracefully stops the web server.
 func (s *Server) Stop(ctx context.Context) {
-	s.MU.Lock()
-	defer s.MU.Unlock()
+	s.runner.Stop(ctx, s.WebServer)
+}
 
-	if !s.Running {
-		slog.DebugContext(ctx, "Web server is not running")
-		return
-	}
-
-	slog.InfoContext(ctx, "Stopping web server")
-
-	if err := s.Server.Shutdown(ctx); err != nil {
-		slog.ErrorContext(ctx, "Error stopping web server", "error", err)
-	} else {
-		slog.InfoContext(ctx, "Web server stopped successfully")
-	}
-
-	s.Running = false
+// Addr returns the bound address, empty before Start succeeded.
+func (s *Server) Addr() string {
+	return s.runner.Addr(s.WebServer)
 }
