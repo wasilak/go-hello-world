@@ -26,6 +26,16 @@
           "gomodTidy": true
         }
       ]
+    },
+    {
+      "description": "slog-fiber v1.21+ targets fiber v3 and panics on fiber v2. Lift this with the fiber v3 migration.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "github.com/samber/slog-fiber"
+      ],
+      "allowedVersions": "<1.21.0"
     }
   ]
 }

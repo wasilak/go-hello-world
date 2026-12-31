@@ -10,7 +10,7 @@ Simple web app for testing e.g. container orchestrators, autoscalers etc.
 GOOS=linux GOARCH=amd64 go build ./...
 ```
 
-Flags are described in [docs/configuration/flags.md](docs/configuration/flags.md), metric names in [docs/usage/metrics.md](docs/usage/metrics.md).
+Flags are described in [docs/configuration/flags.md](docs/configuration/flags.md), metric names in [docs/usage/metrics.md](docs/usage/metrics.md), and the libraries it showcases (loggergo, otelgo, profilego, cachego) in [docs/architecture/libraries.md](docs/architecture/libraries.md).
 
 Security notes:
 - `GET /logger` and `GET /framework` change the state of the process. Set `--admin-token` or keep the port on a private network.

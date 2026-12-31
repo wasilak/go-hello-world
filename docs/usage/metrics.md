@@ -32,3 +32,14 @@ Echo request metrics were missing from `/metrics` because the middleware used a 
 ## Runtime metrics
 
 Go runtime (`go_*`) and process (`process_*`) metrics come from the default registry. They appear on gorilla, echo, gin and chi. Fiber serves its own registry, so it does not expose them.
+
+## OpenTelemetry metrics
+
+With `--otel-enabled`, the app also starts an OpenTelemetry meter provider ([otelgo](https://github.com/wasilak/otelgo)). Every shared route then records:
+
+| Metric | Source | Attributes |
+| --- | --- | --- |
+| `http.server.request.duration` (seconds) | otelgo `httpmetrics` | `http.request.method`, `http.route` (the route template, such as `/health`), `http.response.status_code` |
+| `cachego.requests` | cachego `Typed.GetOrLoad` (only with `--cache-type`) | `result`: `hit` or `miss` |
+
+These come in addition to the Prometheus metrics above. They are recorded around the shared handlers, so they are the same for all five frameworks. A request that matches no route never reaches a handler and is not counted here. The Prometheus middleware of each framework still counts it as `unmatched`.
