@@ -2,7 +2,6 @@ package utils
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -110,49 +109,4 @@ func (e *AppError) LogError(ctx context.Context) {
 
 	// Use slog to log the error with context
 	slog.ErrorContext(ctx, e.Error(), loggerAttrs...)
-}
-
-// IsConfigError checks if an error is of configuration type
-func IsConfigError(err error) bool {
-	var appErr *AppError
-	if errors.As(err, &appErr) {
-		return appErr.Type == ConfigError
-	}
-	return false
-}
-
-// IsRuntimeError checks if an error is of runtime type
-func IsRuntimeError(err error) bool {
-	var appErr *AppError
-	if errors.As(err, &appErr) {
-		return appErr.Type == RuntimeError
-	}
-	return false
-}
-
-// IsFrameworkError checks if an error is of framework type
-func IsFrameworkError(err error) bool {
-	var appErr *AppError
-	if errors.As(err, &appErr) {
-		return appErr.Type == FrameworkError
-	}
-	return false
-}
-
-// IsValidationError checks if an error is of validation type
-func IsValidationError(err error) bool {
-	var appErr *AppError
-	if errors.As(err, &appErr) {
-		return appErr.Type == ValidationError
-	}
-	return false
-}
-
-// AsAppError tries to convert an error to AppError
-func AsAppError(err error) (*AppError, bool) {
-	var appErr *AppError
-	if errors.As(err, &appErr) {
-		return appErr, true
-	}
-	return nil, false
 }
