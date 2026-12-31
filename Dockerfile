@@ -22,4 +22,7 @@ COPY --from=builder /go-hello-world /go-hello-world
 # Numeric UID: scratch has no passwd file.
 USER 65532:65532
 
+# The OTel resource detector calls os/user.Current; without cgo it needs $USER.
+ENV USER=nonroot
+
 ENTRYPOINT ["/go-hello-world"]
