@@ -14,12 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wasilak/go-hello-world/web/chi"
 	"github.com/wasilak/go-hello-world/web/common"
-	"github.com/wasilak/go-hello-world/web/echo"
-	"github.com/wasilak/go-hello-world/web/fiber"
-	"github.com/wasilak/go-hello-world/web/gin"
-	"github.com/wasilak/go-hello-world/web/gorilla"
 	"go.opentelemetry.io/otel/trace"
 	"go.opentelemetry.io/otel/trace/noop"
 )
@@ -46,19 +41,11 @@ func newTestServer(framework, addr string, opts ...func(*common.FrameworkOptions
 		opt(&ws.FrameworkOptions)
 	}
 
-	switch framework {
-	case "gorilla":
-		return &gorilla.Server{WebServer: ws}
-	case "echo":
-		return &echo.Server{WebServer: ws}
-	case "gin":
-		return &gin.Server{WebServer: ws}
-	case "chi":
-		return &chi.Server{WebServer: ws}
-	case "fiber":
-		return &fiber.Server{WebServer: ws}
+	server, ok := NewServer(framework, ws)
+	if !ok {
+		panic("unknown framework " + framework)
 	}
-	panic("unknown framework " + framework)
+	return server
 }
 
 // freeAddr reserves a free localhost port and releases it.
