@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	loggergoLib "github.com/wasilak/loggergo/lib"
 	"go.opentelemetry.io/otel/trace"
@@ -101,6 +102,11 @@ type FrameworkOptions struct {
 	LogLevelConfig  *slog.LevelVar
 	TraceProvider   trace.TracerProvider
 	AdminToken      string // empty = disabled
+
+	// AppCtx is cancelled when the application shuts down. It may be nil.
+	AppCtx context.Context
+	// ShutdownTimeout bounds every Stop. Zero means 10s.
+	ShutdownTimeout time.Duration
 }
 
 type WebServer struct {
@@ -175,7 +181,16 @@ func (w *WebServer) SetFrameworkResponse(ctx context.Context, current string) (F
 	}
 
 	if w.Framework != current {
-		FrameworkChannel <- current
+		var appDone <-chan struct{}
+		if w.FrameworkOptions.AppCtx != nil {
+			appDone = w.FrameworkOptions.AppCtx.Done()
+		}
+		// Do not block forever when the application is shutting down and RunWebServer no longer reads.
+		select {
+		case FrameworkChannel <- current:
+		case <-appDone:
+		case <-ctx.Done():
+		}
 	}
 
 	response.FrameworkCurrent = current

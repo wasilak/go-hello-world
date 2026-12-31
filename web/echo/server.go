@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/arl/statsviz"
 	"github.com/labstack/echo-contrib/echoprometheus"
@@ -120,10 +119,8 @@ func (s *Server) Stop(ctx context.Context) {
 	}
 
 	slog.InfoContext(ctx, "Stopping web server")
-	shutdownCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
 
-	if err := s.Server.Shutdown(shutdownCtx); err != nil {
+	if err := s.Server.Shutdown(ctx); err != nil {
 		slog.ErrorContext(ctx, "Error stopping web server", "error", err)
 	} else {
 		slog.InfoContext(ctx, "Web server stopped successfully")

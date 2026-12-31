@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"log/slog"
 
@@ -25,18 +26,9 @@ import (
 )
 
 func main() {
-	// Create a context that listens for system signals
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	// Setup signal handling
-	go func() {
-		sigChan := make(chan os.Signal, 1)
-		signal.Notify(sigChan, syscall.SIGTERM, syscall.SIGINT)
-		sig := <-sigChan
-		slog.DebugContext(ctx, "Received signal, shutting down", "signal", sig.String())
-		cancel() // Cancel the context
-	}()
+	// Cancelled on SIGINT or SIGTERM
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
 
 	listenAddr := flag.String("listen-addr", "127.0.0.1:3000", "server listen address")
 	logLevel := flag.String("log-level", slog.LevelInfo.String(), fmt.Sprintf("log level %s", loggergo.Types.AllLogLevels()))
@@ -50,6 +42,7 @@ func main() {
 	webFramework := flag.String("web-framework", "gorilla", "Web framework (gorilla, echo, gin, chi, fiber)")
 	devFlavor := flag.String("dev-flavor", loggergo.Types.DevFlavorTint.String(), fmt.Sprintf("Dev flavor %s", loggergo.Types.AllDevFlavors()))
 	outPutType := flag.String("output-type", loggergo.Types.OutputConsole.String(), fmt.Sprintf("Output type %s", loggergo.Types.AllOutputTypes()))
+	shutdownTimeout := flag.Duration("shutdown-timeout", 10*time.Second, "time allowed for graceful shutdown")
 	adminToken := flag.String("admin-token", "", "Bearer token required on /logger and /framework (empty = disabled)")
 	flag.Parse()
 
@@ -104,16 +97,9 @@ func main() {
 
 		otel.SetTracerProvider(traceProvider)
 		tracer = traceProvider.Tracer(utils.GetAppName())
-
-		defer func() {
-			if err := traceProvider.Shutdown(ctx); err != nil {
-				slog.ErrorContext(ctx, "Failed to shut down trace provider", "error", err)
-			}
-		}()
 	}
 
 	ctx, span := tracer.Start(ctx, "main")
-	defer span.End()
 
 	ctx, _, err = loggergo.Init(ctx, loggerConfig)
 	if err != nil {
@@ -146,18 +132,40 @@ func main() {
 		LogLevelConfig:  logLevelConfig,
 		TraceProvider:   traceProvider,
 		AdminToken:      *adminToken,
+		ShutdownTimeout: *shutdownTimeout,
 	}
 
 	// Create a channel to signal framework changes
 	common.FrameworkChannel = make(chan string)
 
-	go web.RunWebServer(ctx, frameworkOptions)
+	webDone := make(chan struct{})
+	go func() {
+		defer close(webDone)
+		web.RunWebServer(ctx, frameworkOptions)
+	}()
 
-	common.FrameworkChannel <- *webFramework
+	select {
+	case common.FrameworkChannel <- *webFramework:
+	case <-ctx.Done():
+	}
 
-	// Wait for the context to be canceled
+	// Wait for SIGINT or SIGTERM
 	<-ctx.Done()
-
-	// Perform any necessary cleanup here
 	slog.InfoContext(ctx, "Application exiting")
+
+	// RunWebServer stops the web server with its own shutdown context; wait for it.
+	<-webDone
+
+	span.End()
+
+	// Order: tracer provider, profiler, logger (the logger last so the others can still log).
+	var steps []shutdownStep
+	if traceProvider != nil {
+		steps = append(steps, shutdownStep{"tracer provider", traceProvider.Shutdown})
+	}
+	if *profilingEnabled {
+		steps = append(steps, shutdownStep{"profiler", func(c context.Context) error { return profilego.Stop(c) }})
+	}
+	steps = append(steps, shutdownStep{"logger", loggergo.ShutdownContext})
+	shutdown(ctx, *shutdownTimeout, steps...)
 }
