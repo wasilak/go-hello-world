@@ -99,8 +99,10 @@ func (s *Server) setup() {
 	}
 
 	s.Server = &http.Server{
-		Addr:    s.FrameworkOptions.ListenAddr,
-		Handler: r,
+		Addr:              s.FrameworkOptions.ListenAddr,
+		ReadHeaderTimeout: s.FrameworkOptions.ReadHeaderTimeoutOrDefault(),
+		IdleTimeout:       common.IdleTimeout,
+		Handler:           r,
 	}
 
 }

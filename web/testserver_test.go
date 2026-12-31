@@ -170,13 +170,6 @@ func assertNoGoroutineLeak(t *testing.T, baseline int) {
 	t.Fatalf("goroutine leak: %d now, %d before start\n%s", n, baseline, sb.String())
 }
 
-// knownContentTypes lists current behaviour that differs from the expected content type.
-// gorilla /health calls WriteHeader before any Content-Type is set, so Go sniffs text/plain (defect 4.7).
-// Task 8 fixes it: delete this map entry then, the test must pass with application/json.
-var knownContentTypes = map[string]string{
-	"gorilla /health": "text/plain",
-}
-
 func TestFrameworksServeRoutes(t *testing.T) {
 	routes := []struct {
 		path        string
@@ -236,12 +229,8 @@ func TestFrameworksServeRoutes(t *testing.T) {
 					if resp.StatusCode != http.StatusOK {
 						t.Fatalf("status = %d, want 200: %s", resp.StatusCode, body)
 					}
-					wantType := route.contentType
-					if known, ok := knownContentTypes[framework+" "+route.path]; ok {
-						wantType = known
-					}
-					if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, wantType) {
-						t.Errorf("content-type = %q, want prefix %q", ct, wantType)
+					if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, route.contentType) {
+						t.Errorf("content-type = %q, want prefix %q", ct, route.contentType)
 					}
 					route.check(t, body)
 				})

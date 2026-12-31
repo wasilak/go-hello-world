@@ -13,7 +13,6 @@ import (
 func (s *Server) healthHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	slog.DebugContext(ctx, "healthHandler called")
-	w.WriteHeader(http.StatusOK)
 	response := common.HealthResponse{Status: "ok"}
 
 	// Ensure context is used by making sure FrameworkOptions is accessible
@@ -22,7 +21,8 @@ func (s *Server) healthHandler(w http.ResponseWriter, r *http.Request) {
 		defer span.End()
 	}
 
-	err := json.NewEncoder(w).Encode(response)
+	// Encode first: the status line is sent with the first write, so an error can still become a 500.
+	body, err := json.Marshal(response)
 	if err != nil {
 		// Use the new standardized error types
 		appErr := utils.WrapError(err, utils.RuntimeError, "failed to encode health response")
@@ -31,6 +31,9 @@ func (s *Server) healthHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(append(body, '\n'))
 }
 
 func (s *Server) rootHandler(w http.ResponseWriter, r *http.Request) {
