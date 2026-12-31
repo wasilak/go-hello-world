@@ -21,7 +21,7 @@
         "method": "GET",
         "proto": "HTTP/1.1",
         "remote_addr": "\u003caddr\u003e",
-        "request_uri": "",
+        "request_uri": "/",
         "url": {
           "ForceQuery": false,
           "Fragment": "",

@@ -76,10 +76,11 @@ func (s *Server) setup() {
 
 	s.Server.Use(middleware.Recover())
 
-	s.Server.GET("/", s.mainRoute)
-	s.Server.GET("/health", s.healthRoute)
-	s.Server.GET("/logger", s.loggerRoute)
-	s.Server.GET("/framework", s.switchRoute)
+	h := common.NewRouteHandlerFactory(s.WebServer)
+	s.Server.GET("/", echo.WrapHandler(h.MainRouteHandler()))
+	s.Server.GET("/health", echo.WrapHandler(h.HealthRouteHandler()))
+	s.Server.GET("/logger", echo.WrapHandler(h.LoggerRouteHandler()))
+	s.Server.GET("/framework", echo.WrapHandler(h.SwitchRouteHandler()))
 
 	s.Server.GET("/metrics", echoprometheus.NewHandler())
 

@@ -27,10 +27,11 @@ func (s *Server) handler(ctx context.Context) http.Handler {
 	router.Path("/metrics").Handler(promhttp.Handler())
 
 	// Application-specific routes
-	router.HandleFunc("/", s.rootHandler)
-	router.HandleFunc("/health", s.healthHandler)
-	router.HandleFunc("/logger", s.loggerHandler)
-	router.HandleFunc("/framework", s.switchRoute)
+	h := common.NewRouteHandlerFactory(s.WebServer)
+	router.HandleFunc("/", h.MainRouteHandler())
+	router.HandleFunc("/health", h.HealthRouteHandler())
+	router.HandleFunc("/logger", h.LoggerRouteHandler())
+	router.HandleFunc("/framework", h.SwitchRouteHandler())
 
 	if s.FrameworkOptions.StatsvizEnabled {
 		// Create statsviz server and register the handlers on the router

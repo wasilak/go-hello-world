@@ -69,10 +69,11 @@ func (s *Server) handler() http.Handler {
 	}
 
 	// Define Routes
-	r.GET("/", s.mainRoute)
-	r.GET("/health", s.healthRoute)
-	r.GET("/logger", s.loggerRoute)
-	r.GET("/framework", s.switchRoute)
+	h := common.NewRouteHandlerFactory(s.WebServer)
+	r.GET("/", gin.WrapF(h.MainRouteHandler()))
+	r.GET("/health", gin.WrapF(h.HealthRouteHandler()))
+	r.GET("/logger", gin.WrapF(h.LoggerRouteHandler()))
+	r.GET("/framework", gin.WrapF(h.SwitchRouteHandler()))
 	// r.GET("/metrics", gin.WrapH(promhttp.Handler()))
 
 	// Optional Statviz
