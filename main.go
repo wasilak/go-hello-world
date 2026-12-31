@@ -60,7 +60,7 @@ func main() {
 			InitialState:    core.ProfilingEnabled,
 		}
 
-		err := profilego.InitWithConfig(profileGoConfig)
+		_, err := profilego.InitWithConfig(ctx, profileGoConfig)
 		if err != nil {
 			slog.ErrorContext(ctx, "Failed to initialize profiling: %v", "error", err)
 			os.Exit(1)

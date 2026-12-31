@@ -168,14 +168,6 @@ func assertNoGoroutineLeak(t *testing.T, baseline int) {
 	t.Fatalf("goroutine leak: %d now, %d before start\n%s", n, baseline, sb.String())
 }
 
-// knownBroken lists frameworks that cannot start on the current dependency set.
-// fiber: samber/slog-fiber v1.22.2 targets fiber v3, the app uses fiber v2, so setup panics
-// ("use: invalid handler func(fiber.Ctx) error"). v1.20.1 is the last release for fiber v2.
-// Task 10 pins it; remove this entry then.
-var knownBroken = map[string]string{
-	"fiber": "samber/slog-fiber v1.22.2 needs fiber v3; pin v1.20.1 in task 10",
-}
-
 // knownContentTypes lists current behaviour that differs from the expected content type.
 // gorilla /health calls WriteHeader before any Content-Type is set, so Go sniffs text/plain (defect 4.7).
 // Task 8 fixes it: delete this map entry then, the test must pass with application/json.
@@ -222,9 +214,6 @@ func TestFrameworksServeRoutes(t *testing.T) {
 
 	for _, framework := range testFrameworks {
 		t.Run(framework, func(t *testing.T) {
-			if reason, ok := knownBroken[framework]; ok {
-				t.Skip(reason)
-			}
 			baseline := countGoroutines()
 			baseURL, stop := startTestServer(t, framework)
 
