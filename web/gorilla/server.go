@@ -2,10 +2,7 @@ package gorilla
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 
 	"github.com/arl/statsviz"
@@ -18,12 +15,11 @@ import (
 )
 
 type Server struct {
-	Server *http.Server
-	addr   string
+	runner common.HTTPRunner
 	*common.WebServer
 }
 
-func (s *Server) setup(ctx context.Context) {
+func (s *Server) handler(ctx context.Context) http.Handler {
 	router := mux.NewRouter()
 
 	// Prometheus middleware and metrics endpoint
@@ -53,68 +49,20 @@ func (s *Server) setup(ctx context.Context) {
 	handler := sloghttp.Recovery(router)            // Recovery middleware
 	handler = sloghttp.New(slog.Default())(handler) // Logging middleware
 
-	s.Server = &http.Server{
-		Addr:              s.FrameworkOptions.ListenAddr,
-		ReadHeaderTimeout: s.FrameworkOptions.ReadHeaderTimeoutOrDefault(),
-		IdleTimeout:       common.IdleTimeout,
-		Handler:           handler,
-	}
+	return handler
 }
 
-// Start sets the server up, binds the listen address and serves in the background.
-// A listen error (for example port in use) is returned, not swallowed.
+// Start binds the listen address and serves in the background.
 func (s *Server) Start(ctx context.Context) error {
-	s.MU.Lock()
-	defer s.MU.Unlock()
-
-	if s.Running {
-		slog.DebugContext(ctx, "Web server is already running")
-		return nil
-	}
-
-	s.setup(ctx)
-
-	ln, err := net.Listen("tcp", s.FrameworkOptions.ListenAddr)
-	if err != nil {
-		return fmt.Errorf("listen on %s: %w", s.FrameworkOptions.ListenAddr, err)
-	}
-	s.addr = ln.Addr().String()
-
-	slog.DebugContext(ctx, "Starting server", "address", s.addr)
-	go func() {
-		if err := s.Server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			slog.ErrorContext(ctx, "Server exited with error", "error", err)
-		}
-	}()
-
-	s.Running = true
-	return nil
-}
-
-// Addr returns the bound address, empty before Start succeeded.
-func (s *Server) Addr() string {
-	s.MU.Lock()
-	defer s.MU.Unlock()
-	return s.addr
+	return s.runner.Start(ctx, s.WebServer, func() http.Handler { return s.handler(ctx) })
 }
 
 // Stop gracefully stops the web server.
 func (s *Server) Stop(ctx context.Context) {
-	s.MU.Lock()
-	defer s.MU.Unlock()
+	s.runner.Stop(ctx, s.WebServer)
+}
 
-	if !s.Running {
-		slog.DebugContext(ctx, "Web server is not running")
-		return
-	}
-
-	slog.InfoContext(ctx, "Stopping web server")
-
-	if err := s.Server.Shutdown(ctx); err != nil {
-		slog.ErrorContext(ctx, "Error stopping web server", "error", err)
-	} else {
-		slog.InfoContext(ctx, "Web server stopped successfully")
-	}
-
-	s.Running = false
+// Addr returns the bound address, empty before Start succeeded.
+func (s *Server) Addr() string {
+	return s.runner.Addr(s.WebServer)
 }
