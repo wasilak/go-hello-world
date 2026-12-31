@@ -12,8 +12,10 @@ import (
 
 	"log/slog"
 
+	otelgometrics "github.com/wasilak/otelgo/metrics"
 	otelgotracer "github.com/wasilak/otelgo/tracing"
 	"go.opentelemetry.io/otel"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/trace"
 
 	"github.com/wasilak/go-hello-world/utils"
@@ -45,6 +47,10 @@ func main() {
 	shutdownTimeout := flag.Duration("shutdown-timeout", 10*time.Second, "time allowed for graceful shutdown")
 	readHeaderTimeout := flag.Duration("read-header-timeout", common.DefaultReadHeaderTimeout, "time a client may take to send request headers")
 	adminToken := flag.String("admin-token", "", "Bearer token required on /logger and /framework (empty = disabled)")
+	logRedactKeys := flag.String("log-redact-keys", defaultRedactKeys, "comma separated log attribute keys whose values are replaced with [REDACTED]")
+	cacheType := flag.String("cache-type", "", "enable the /cache demo route with this cachego backend: memory, file, redis, valkey (empty = disabled)")
+	cacheAddress := flag.String("cache-address", "127.0.0.1:6379", "Redis or Valkey address for -cache-type")
+	cacheTTL := flag.String("cache-ttl", "1m", "how long /cache keeps its value")
 	flag.Parse()
 
 	if !common.IsValidFramework(*webFramework) {
@@ -74,10 +80,12 @@ func main() {
 		DevMode:      loggergo.Types.LogLevelFromString(*logLevel) == slog.LevelDebug && *logFormat == "plain",
 		Output:       loggergo.Types.OutputTypeFromString(*outPutType),
 		DevFlavor:    loggergo.Types.DevFlavorFromString(*devFlavor),
+		RedactKeys:   redactKeys(*logRedactKeys),
 	}
 
 	var tracer = otel.Tracer(utils.GetAppName())
 	var traceProvider *trace.TracerProvider
+	var meterProvider *sdkmetric.MeterProvider
 	var err error
 
 	if *otelEnabled {
@@ -86,6 +94,13 @@ func main() {
 			RuntimeMetricsEnabled: *otelRuntimeMetricsEnabled,
 		}
 		ctx, traceProvider, err = otelgotracer.Init(ctx, otelGoTracingConfig)
+		if err != nil {
+			slog.ErrorContext(ctx, err.Error())
+			os.Exit(1)
+		}
+
+		// The meter provider is global: otelgo's http.server.request.duration uses it.
+		ctx, meterProvider, err = otelgometrics.Init(ctx, otelgometrics.OtelGoMetricsConfig{})
 		if err != nil {
 			slog.ErrorContext(ctx, err.Error())
 			os.Exit(1)
@@ -109,6 +124,12 @@ func main() {
 	}
 
 	logLevelConfig := loggergo.GetLogLevelAccessor()
+
+	cache, err := newCache(ctx, *cacheType, *cacheAddress, *cacheTTL)
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to create the cache", "error", err)
+		os.Exit(1)
+	}
 
 	slog.DebugContext(ctx, "flags",
 		"listen-addr", *listenAddr,
@@ -135,6 +156,7 @@ func main() {
 		AdminToken:        *adminToken,
 		ShutdownTimeout:   *shutdownTimeout,
 		ReadHeaderTimeout: *readHeaderTimeout,
+		Cache:             cache,
 	}
 
 	// Create a channel to signal framework changes
@@ -169,6 +191,12 @@ func main() {
 	var steps []shutdownStep
 	if traceProvider != nil {
 		steps = append(steps, shutdownStep{"tracer provider", traceProvider.Shutdown})
+	}
+	if meterProvider != nil {
+		steps = append(steps, shutdownStep{"meter provider", meterProvider.Shutdown})
+	}
+	if cache != nil {
+		steps = append(steps, shutdownStep{"cache", func(context.Context) error { return cache.Close() }})
 	}
 	if *profilingEnabled {
 		steps = append(steps, shutdownStep{"profiler", func(c context.Context) error { return profilego.Stop(c) }})

@@ -72,6 +72,9 @@ func (s *Server) setup() {
 	s.Server.GET("/health", echo.WrapHandler(h.HealthRouteHandler()))
 	s.Server.GET("/logger", echo.WrapHandler(h.LoggerRouteHandler()))
 	s.Server.GET("/framework", echo.WrapHandler(h.SwitchRouteHandler()))
+	if s.FrameworkOptions.Cache != nil {
+		s.Server.GET("/cache", echo.WrapHandler(h.CacheRouteHandler()))
+	}
 
 	s.Server.GET("/metrics", echoprometheus.NewHandler())
 
