@@ -32,6 +32,9 @@ func (s *Server) handler(ctx context.Context) http.Handler {
 	router.HandleFunc("/health", h.HealthRouteHandler())
 	router.HandleFunc("/logger", h.LoggerRouteHandler())
 	router.HandleFunc("/framework", h.SwitchRouteHandler())
+	if s.FrameworkOptions.Cache != nil {
+		router.HandleFunc("/cache", h.CacheRouteHandler())
+	}
 
 	if s.FrameworkOptions.StatsvizEnabled {
 		// Create statsviz server and register the handlers on the router

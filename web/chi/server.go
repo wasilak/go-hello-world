@@ -51,6 +51,9 @@ func (s *Server) handler() http.Handler {
 	r.Get("/health", h.HealthRouteHandler())
 	r.Get("/logger", h.LoggerRouteHandler())
 	r.Get("/framework", h.SwitchRouteHandler())
+	if s.FrameworkOptions.Cache != nil {
+		r.Get("/cache", h.CacheRouteHandler())
+	}
 	r.Handle("/metrics", promhttp.Handler())
 
 	// Optional Statviz

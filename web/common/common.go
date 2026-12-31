@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"github.com/wasilak/cachego"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -102,6 +103,9 @@ type FrameworkOptions struct {
 	LogLevelConfig  *slog.LevelVar
 	TraceProvider   trace.TracerProvider
 	AdminToken      string // empty = disabled
+
+	// Cache enables the /cache demo route when set. The caller owns it and closes it.
+	Cache cachego.CacheInterface
 
 	// AppCtx is cancelled when the application shuts down. It may be nil.
 	AppCtx context.Context

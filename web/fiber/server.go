@@ -58,6 +58,9 @@ func (s *Server) setup(ctx context.Context) {
 	s.Server.Get("/health", adaptor.HTTPHandler(h.HealthRouteHandler()))
 	s.Server.Get("/logger", adaptor.HTTPHandler(h.LoggerRouteHandler()))
 	s.Server.Get("/framework", adaptor.HTTPHandler(h.SwitchRouteHandler()))
+	if s.FrameworkOptions.Cache != nil {
+		s.Server.Get("/cache", adaptor.HTTPHandler(h.CacheRouteHandler()))
+	}
 
 	// Optional Statviz
 	if s.FrameworkOptions.StatsvizEnabled {
