@@ -12,12 +12,13 @@ require (
 	github.com/gofiber/contrib/otelfiber/v2 v2.2.3
 	github.com/gofiber/fiber/v2 v2.52.16
 	github.com/gorilla/mux v1.8.1
-	github.com/labstack/echo-contrib v0.50.1
-	github.com/labstack/echo/v4 v4.16.6
+	github.com/labstack/echo-contrib/v5 v5.0.1
+	github.com/labstack/echo-opentelemetry v0.0.4
+	github.com/labstack/echo/v5 v5.5.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/riandyrn/otelchi v0.12.3
 	github.com/samber/slog-chi v1.19.1
-	github.com/samber/slog-echo v1.23.0
+	github.com/samber/slog-echo/v2 v2.2.0
 	github.com/samber/slog-fiber v1.20.1
 	github.com/samber/slog-gin v1.21.1
 	github.com/samber/slog-http v1.12.1
@@ -28,8 +29,8 @@ require (
 	github.com/zsais/go-gin-prometheus v1.0.4
 	go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin v0.73.0
 	go.opentelemetry.io/contrib/instrumentation/github.com/gorilla/mux/otelmux v0.73.0
-	go.opentelemetry.io/contrib/instrumentation/github.com/labstack/echo/otelecho v0.71.0
 	go.opentelemetry.io/otel v1.48.0
+	go.opentelemetry.io/otel/metric v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
 	go.opentelemetry.io/otel/sdk/metric v1.48.0
 	go.opentelemetry.io/otel/trace v1.48.0
@@ -74,7 +75,6 @@ require (
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
-	github.com/labstack/gommon v0.5.0 // indirect
 	github.com/leodido/go-urn v1.5.0 // indirect
 	github.com/lmittmann/tint v1.2.1 // indirect
 	github.com/lufia/plan9stats v0.0.0-20261101121723-be84dd9509a0 // indirect
@@ -105,7 +105,6 @@ require (
 	github.com/ugorji/go/codec v1.3.2 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasthttp v1.85.0 // indirect
-	github.com/valyala/fasttemplate v1.2.2 // indirect
 	github.com/xybor-x/enum v1.4.0 // indirect
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect
 	gitlab.com/greyxor/slogor v1.7.2 // indirect
@@ -125,7 +124,6 @@ require (
 	go.opentelemetry.io/otel/exporters/stdout/stdoutlog v1.48.0 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
 	go.opentelemetry.io/otel/log/global v1.48.0 // indirect
-	go.opentelemetry.io/otel/metric v1.48.0 // indirect
 	go.opentelemetry.io/otel/metric/x v0.70.0 // indirect
 	go.opentelemetry.io/otel/sdk/log v1.48.0 // indirect
 	go.opentelemetry.io/proto/otlp v1.12.0 // indirect

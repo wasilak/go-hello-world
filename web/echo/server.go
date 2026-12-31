@@ -11,13 +11,14 @@ import (
 	"sync"
 
 	"github.com/arl/statsviz"
-	"github.com/labstack/echo-contrib/echoprometheus"
-	"github.com/labstack/echo/v4"
-	"github.com/labstack/echo/v4/middleware"
-	slogecho "github.com/samber/slog-echo"
+	"github.com/labstack/echo-contrib/v5/echoprometheus"
+	echootel "github.com/labstack/echo-opentelemetry"
+	"github.com/labstack/echo/v5"
+	"github.com/labstack/echo/v5/middleware"
+	slogecho "github.com/samber/slog-echo/v2"
 	"github.com/wasilak/go-hello-world/utils"
 	"github.com/wasilak/go-hello-world/web/common"
-	"go.opentelemetry.io/contrib/instrumentation/github.com/labstack/echo/otelecho"
+	"go.opentelemetry.io/otel/metric/noop"
 )
 
 var (
@@ -26,35 +27,45 @@ var (
 )
 
 type Server struct {
-	Server *echo.Echo
-	addr   string
+	Server     *echo.Echo
+	httpServer *http.Server
+	addr       string
 	*common.WebServer
 }
 
-func (s *Server) setup() {
+func (s *Server) setup() error {
 	s.Server = echo.New()
 
-	s.Server.Server.ReadHeaderTimeout = s.FrameworkOptions.ReadHeaderTimeoutOrDefault()
-	s.Server.Server.IdleTimeout = common.IdleTimeout
-
-	s.Server.HideBanner = true
-	s.Server.HidePort = true
-
-	s.Server.Debug = strings.EqualFold(s.FrameworkOptions.LogLevelConfig.Level().String(), "debug")
+	s.httpServer = &http.Server{
+		Handler:           s.Server,
+		ReadHeaderTimeout: s.FrameworkOptions.ReadHeaderTimeoutOrDefault(),
+		IdleTimeout:       common.IdleTimeout,
+	}
 
 	if s.FrameworkOptions.OtelEnabled {
-		s.Server.Use(otelecho.Middleware(utils.GetAppName(), otelecho.WithTracerProvider(s.FrameworkOptions.TraceProvider), otelecho.WithSkipper(func(c echo.Context) bool {
-			return strings.Contains(c.Path(), "public/dist") || strings.Contains(c.Path(), "health")
-		})))
+		s.Server.Use(echootel.NewMiddlewareWithConfig(echootel.Config{
+			ServerName:     utils.GetAppName(),
+			TracerProvider: s.FrameworkOptions.TraceProvider,
+			// Request metrics come from common.Instrument on every framework; the
+			// middleware's own http.server.* metrics would be recorded twice.
+			MeterProvider: noop.NewMeterProvider(),
+			Skipper: func(c *echo.Context) bool {
+				return strings.Contains(c.Path(), "public/dist") || strings.Contains(c.Path(), "health")
+			},
+		}))
 	}
 
 	s.Server.Use(slogecho.New(slog.Default()))
 
-	s.Server.Use(middleware.GzipWithConfig(middleware.GzipConfig{
-		Skipper: func(c echo.Context) bool {
+	gzip, err := middleware.GzipConfig{
+		Skipper: func(c *echo.Context) bool {
 			return strings.Contains(c.Path(), "metrics")
 		},
-	}))
+	}.ToMiddleware()
+	if err != nil {
+		return fmt.Errorf("gzip middleware: %w", err)
+	}
+	s.Server.Use(gzip)
 
 	// Registered once on the default registry, which /metrics gathers from.
 	// A second setup (framework switched away and back) would panic on duplicate registration.
@@ -90,6 +101,8 @@ func (s *Server) setup() {
 		// Serve static content for statsviz UI
 		s.Server.GET("/debug/statsviz/*", echo.WrapHandler(mux))
 	}
+
+	return nil
 }
 
 // Start sets the server up, binds the listen address and serves in the background.
@@ -103,18 +116,18 @@ func (s *Server) Start(ctx context.Context) error {
 		return nil
 	}
 
-	s.setup()
+	if err := s.setup(); err != nil {
+		return err
+	}
 
 	ln, err := net.Listen("tcp", s.FrameworkOptions.ListenAddr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", s.FrameworkOptions.ListenAddr, err)
 	}
 	s.addr = ln.Addr().String()
-	s.Server.Listener = ln
-
 	slog.DebugContext(ctx, "Starting server", "address", s.addr)
 	go func() {
-		if err := s.Server.Start(s.addr); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := s.httpServer.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.ErrorContext(ctx, "Server exited with error", "error", err)
 		}
 	}()
@@ -142,7 +155,7 @@ func (s *Server) Stop(ctx context.Context) {
 
 	slog.InfoContext(ctx, "Stopping web server")
 
-	if err := s.Server.Shutdown(ctx); err != nil {
+	if err := s.httpServer.Shutdown(ctx); err != nil {
 		slog.ErrorContext(ctx, "Error stopping web server", "error", err)
 	} else {
 		slog.InfoContext(ctx, "Web server stopped successfully")

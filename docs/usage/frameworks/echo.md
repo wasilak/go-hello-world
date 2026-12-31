@@ -10,8 +10,8 @@ Echo is a high-performance, minimalist Go web framework that provides a robust s
 
 - **High Performance**: Optimized for speed and low memory usage
 - **Middleware System**: Built-in middleware for Gzip, CORS, logging, and recovery
-- **Echo Prometheus**: Uses echo-contrib/echoprometheus for metrics collection
-- **OpenTelemetry Support**: Full tracing integration with otelecho middleware
+- **Echo Prometheus**: Uses echo-contrib/v5/echoprometheus for metrics collection
+- **OpenTelemetry Support**: Full tracing integration with echo-opentelemetry middleware (Echo v5; its own metrics are off, request metrics come from the shared middleware)
 
 ## Performance Characteristics
 
