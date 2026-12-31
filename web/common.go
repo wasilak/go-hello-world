@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"log/slog"
-	"os"
 
 	"github.com/wasilak/go-hello-world/web/chi"
 	"github.com/wasilak/go-hello-world/web/common"
@@ -31,6 +30,11 @@ func RunWebServer(ctx context.Context, frameworkOptions common.FrameworkOptions)
 			return
 
 		case webFramework := <-common.FrameworkChannel:
+			if !common.IsValidFramework(webFramework) {
+				slog.ErrorContext(ctx, "Ignoring unknown web framework", "type", webFramework, "allowed", common.ValidFrameworks)
+				continue
+			}
+
 			// Stop the currently running server if one exists
 			if isRunning && server != nil {
 				slog.DebugContext(ctx, "Stopping server", "type", caser.String(webFramework))
@@ -58,9 +62,6 @@ func RunWebServer(ctx context.Context, frameworkOptions common.FrameworkOptions)
 				server = &gin.Server{WebServer: &ws}
 			case "fiber":
 				server = &fiber.Server{WebServer: &ws}
-			default:
-				slog.ErrorContext(ctx, "No valid web framework selected", "type", caser.String(webFramework))
-				os.Exit(1)
 			}
 
 			// Start the new server

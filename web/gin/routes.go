@@ -21,6 +21,10 @@ func (s *Server) healthRoute(c *gin.Context) {
 }
 
 func (s *Server) loggerRoute(c *gin.Context) {
+	if status := s.AdminStatus(c.GetHeader("Authorization")); status != 0 {
+		c.JSON(status, common.ErrorResponse{Error: http.StatusText(status)})
+		return
+	}
 	ctx := c.Request.Context()
 	levelParam := c.Query("level")
 	response := s.SetLogLevelResponse(ctx, levelParam)
@@ -30,9 +34,17 @@ func (s *Server) loggerRoute(c *gin.Context) {
 }
 
 func (s *Server) switchRoute(c *gin.Context) {
+	if status := s.AdminStatus(c.GetHeader("Authorization")); status != 0 {
+		c.JSON(status, common.ErrorResponse{Error: http.StatusText(status)})
+		return
+	}
 	ctx := c.Request.Context()
 	nameParam := c.Query("name")
-	response := s.SetFrameworkResponse(ctx, nameParam)
+	response, err := s.SetFrameworkResponse(ctx, nameParam)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, common.UnknownFrameworkResponse())
+		return
+	}
 
 	// Gin automatically handles JSON marshaling errors internally
 	c.JSON(http.StatusOK, response)

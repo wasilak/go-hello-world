@@ -41,6 +41,9 @@ func (s *Server) healthRoute(c *fiber.Ctx) error {
 }
 
 func (s *Server) loggerRoute(c *fiber.Ctx) error {
+	if status := s.AdminStatus(c.Get("Authorization")); status != 0 {
+		return c.Status(status).JSON(common.ErrorResponse{Error: http.StatusText(status)})
+	}
 	levelParam := c.Query("level")
 	response := s.SetLogLevelResponse(c.Context(), levelParam)
 
@@ -57,8 +60,14 @@ func (s *Server) loggerRoute(c *fiber.Ctx) error {
 }
 
 func (s *Server) switchRoute(c *fiber.Ctx) error {
+	if status := s.AdminStatus(c.Get("Authorization")); status != 0 {
+		return c.Status(status).JSON(common.ErrorResponse{Error: http.StatusText(status)})
+	}
 	nameParam := c.Query("name")
-	response := s.SetFrameworkResponse(c.Context(), nameParam)
+	response, err := s.SetFrameworkResponse(c.Context(), nameParam)
+	if err != nil {
+		return c.Status(http.StatusBadRequest).JSON(common.UnknownFrameworkResponse())
+	}
 
 	c.Set("Content-Type", "application/json")
 	if err := c.JSON(response); err != nil {

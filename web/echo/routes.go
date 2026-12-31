@@ -39,6 +39,9 @@ func (s *Server) healthRoute(c echo.Context) error {
 }
 
 func (s *Server) loggerRoute(c echo.Context) error {
+	if status := s.AdminStatus(c.Request().Header.Get("Authorization")); status != 0 {
+		return c.JSON(status, common.ErrorResponse{Error: http.StatusText(status)})
+	}
 	ctx := c.Request().Context()
 	levelParam := c.QueryParam("level")
 	response := s.SetLogLevelResponse(ctx, levelParam)
@@ -57,8 +60,14 @@ func (s *Server) loggerRoute(c echo.Context) error {
 
 func (s *Server) switchRoute(c echo.Context) error {
 	ctx := c.Request().Context()
+	if status := s.AdminStatus(c.Request().Header.Get("Authorization")); status != 0 {
+		return c.JSON(status, common.ErrorResponse{Error: http.StatusText(status)})
+	}
 	nameParam := c.QueryParam("name")
-	response := s.SetFrameworkResponse(ctx, nameParam)
+	response, err := s.SetFrameworkResponse(ctx, nameParam)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, common.UnknownFrameworkResponse())
+	}
 
 	if err := c.JSON(http.StatusOK, response); err != nil {
 		// Use the new standardized error types

@@ -2,10 +2,14 @@ package common
 
 import (
 	"context"
+	"crypto/subtle"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
+	"strings"
 	"sync"
 
 	loggergoLib "github.com/wasilak/loggergo/lib"
@@ -27,6 +31,47 @@ type LoggerResponse struct {
 type FrameworkResponse struct {
 	FrameworkCurrent  string `json:"framework_current"`
 	FrameworkPrevious string `json:"framework_previous"`
+}
+
+// ErrorResponse is the JSON body of a rejected request.
+type ErrorResponse struct {
+	Error   string   `json:"error"`
+	Allowed []string `json:"allowed,omitempty"`
+}
+
+// ValidFrameworks lists the names accepted by the -web-framework flag and /framework.
+// Task 9 replaces it with the factory registry.
+var ValidFrameworks = []string{"gorilla", "echo", "gin", "chi", "fiber"}
+
+// ErrUnknownFramework is returned for a name that is not in ValidFrameworks.
+var ErrUnknownFramework = errors.New("unknown framework")
+
+// IsValidFramework reports whether name is one of ValidFrameworks.
+func IsValidFramework(name string) bool {
+	return slices.Contains(ValidFrameworks, name)
+}
+
+// UnknownFrameworkResponse is the body sent with HTTP 400 for an unknown name.
+func UnknownFrameworkResponse() ErrorResponse {
+	return ErrorResponse{Error: ErrUnknownFramework.Error(), Allowed: ValidFrameworks}
+}
+
+// AdminStatus checks the Authorization header of a state-changing route.
+// It returns 0 when the request may proceed (no token configured, or token matches),
+// 401 when the header is missing and 403 when it does not match.
+func (w *WebServer) AdminStatus(authorization string) int {
+	token := w.FrameworkOptions.AdminToken
+	if token == "" {
+		return 0
+	}
+	if authorization == "" {
+		return http.StatusUnauthorized
+	}
+	given, ok := strings.CutPrefix(authorization, "Bearer ")
+	if !ok || subtle.ConstantTimeCompare([]byte(given), []byte(token)) != 1 {
+		return http.StatusForbidden
+	}
+	return 0
 }
 
 // APIResponseRequest type
@@ -55,6 +100,7 @@ type FrameworkOptions struct {
 	Tracer          trace.Tracer
 	LogLevelConfig  *slog.LevelVar
 	TraceProvider   trace.TracerProvider
+	AdminToken      string // empty = disabled
 }
 
 type WebServer struct {
@@ -115,8 +161,14 @@ func (w *WebServer) SetLogLevelResponse(ctx context.Context, current string) Log
 	return response
 }
 
-func (w *WebServer) SetFrameworkResponse(ctx context.Context, current string) FrameworkResponse {
+func (w *WebServer) SetFrameworkResponse(ctx context.Context, current string) (FrameworkResponse, error) {
 	ctx, span := w.FrameworkOptions.Tracer.Start(ctx, "FrameworkResponse")
+	defer span.End()
+
+	if !IsValidFramework(current) {
+		slog.WarnContext(ctx, "framework_rejected", "name", current)
+		return FrameworkResponse{FrameworkPrevious: w.Framework}, ErrUnknownFramework
+	}
 
 	response := FrameworkResponse{
 		FrameworkPrevious: w.Framework,
@@ -130,7 +182,5 @@ func (w *WebServer) SetFrameworkResponse(ctx context.Context, current string) Fr
 
 	slog.DebugContext(ctx, "framework_not_changed", "from", response.FrameworkPrevious, "to", response.FrameworkCurrent)
 
-	span.End()
-
-	return response
+	return response, nil
 }
