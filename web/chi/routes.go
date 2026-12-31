@@ -40,6 +40,10 @@ func (s *Server) healthRoute(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) loggerRoute(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if status := s.AdminStatus(r.Header.Get("Authorization")); status != 0 {
+		writeError(w, status, common.ErrorResponse{Error: http.StatusText(status)})
+		return
+	}
 	levelParam := r.URL.Query().Get("level")
 	response := s.SetLogLevelResponse(ctx, levelParam)
 
@@ -58,7 +62,16 @@ func (s *Server) loggerRoute(w http.ResponseWriter, r *http.Request) {
 func (s *Server) switchRoute(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	nameParam := r.URL.Query().Get("name")
-	response := s.SetFrameworkResponse(ctx, nameParam)
+	if status := s.AdminStatus(r.Header.Get("Authorization")); status != 0 {
+		writeError(w, status, common.ErrorResponse{Error: http.StatusText(status)})
+		return
+	}
+
+	response, err := s.SetFrameworkResponse(ctx, nameParam)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, common.UnknownFrameworkResponse())
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(response); err != nil {
@@ -70,4 +83,10 @@ func (s *Server) switchRoute(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
+}
+
+func writeError(w http.ResponseWriter, status int, body common.ErrorResponse) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
 }

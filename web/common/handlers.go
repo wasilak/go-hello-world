@@ -114,7 +114,11 @@ func (f *RouteHandlerFactory) SwitchRouteHandler() http.HandlerFunc {
 			return
 		}
 
-		response := f.WebServer.SetFrameworkResponse(ctx, req.Framework)
+		response, err := f.WebServer.SetFrameworkResponse(ctx, req.Framework)
+		if err != nil {
+			_ = sendJSONResponse(ctx, w, UnknownFrameworkResponse(), http.StatusBadRequest)
+			return
+		}
 
 		if err := sendJSONResponse(ctx, w, response, http.StatusOK); err != nil {
 			// Use the new standardized error types

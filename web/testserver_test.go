@@ -20,13 +20,18 @@ import (
 	"github.com/wasilak/go-hello-world/web/fiber"
 	"github.com/wasilak/go-hello-world/web/gin"
 	"github.com/wasilak/go-hello-world/web/gorilla"
+	"go.opentelemetry.io/otel/trace"
 	"go.opentelemetry.io/otel/trace/noop"
 )
+
+func newTestTracer() trace.Tracer                { return noop.NewTracerProvider().Tracer("test") }
+func newTestTraceProvider() trace.TracerProvider { return noop.NewTracerProvider() }
+func newTestLevelVar() *slog.LevelVar            { return new(slog.LevelVar) }
 
 var testFrameworks = []string{"gorilla", "echo", "gin", "chi", "fiber"}
 
 // newTestServer builds one framework server the same way RunWebServer does.
-func newTestServer(framework, addr string) common.WebServerInterface {
+func newTestServer(framework, addr string, opts ...func(*common.FrameworkOptions)) common.WebServerInterface {
 	ws := &common.WebServer{
 		Framework: framework,
 		FrameworkOptions: common.FrameworkOptions{
@@ -35,6 +40,10 @@ func newTestServer(framework, addr string) common.WebServerInterface {
 			TraceProvider:  noop.NewTracerProvider(),
 			LogLevelConfig: new(slog.LevelVar),
 		},
+	}
+
+	for _, opt := range opts {
+		opt(&ws.FrameworkOptions)
 	}
 
 	switch framework {
@@ -91,7 +100,7 @@ func waitHealthy(baseURL string, deadline time.Duration) error {
 
 // startTestServer starts a framework on a random localhost port and returns its
 // base URL and a stop function. The stop function is also registered with t.Cleanup.
-func startTestServer(t *testing.T, framework string) (string, func()) {
+func startTestServer(t *testing.T, framework string, opts ...func(*common.FrameworkOptions)) (string, func()) {
 	t.Helper()
 	ctx := context.Background()
 
@@ -99,7 +108,7 @@ func startTestServer(t *testing.T, framework string) (string, func()) {
 	for range 2 {
 		addr := freeAddr(t)
 		baseURL := "http://" + addr
-		server := newTestServer(framework, addr)
+		server := newTestServer(framework, addr, opts...)
 		server.Start(ctx)
 
 		if err := waitHealthy(baseURL, 5*time.Second); err != nil {

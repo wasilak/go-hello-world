@@ -50,7 +50,13 @@ func main() {
 	webFramework := flag.String("web-framework", "gorilla", "Web framework (gorilla, echo, gin, chi, fiber)")
 	devFlavor := flag.String("dev-flavor", loggergo.Types.DevFlavorTint.String(), fmt.Sprintf("Dev flavor %s", loggergo.Types.AllDevFlavors()))
 	outPutType := flag.String("output-type", loggergo.Types.OutputConsole.String(), fmt.Sprintf("Output type %s", loggergo.Types.AllOutputTypes()))
+	adminToken := flag.String("admin-token", "", "Bearer token required on /logger and /framework (empty = disabled)")
 	flag.Parse()
+
+	if !common.IsValidFramework(*webFramework) {
+		fmt.Fprintf(os.Stderr, "unknown -web-framework %q, allowed: %s\n", *webFramework, strings.Join(common.ValidFrameworks, ", "))
+		os.Exit(2)
+	}
 
 	if *profilingEnabled {
 		profileGoConfig := config.Config{
@@ -139,6 +145,7 @@ func main() {
 		Tracer:          tracer,
 		LogLevelConfig:  logLevelConfig,
 		TraceProvider:   traceProvider,
+		AdminToken:      *adminToken,
 	}
 
 	// Create a channel to signal framework changes
