@@ -1,16 +1,25 @@
-FROM quay.io/wasilak/golang:1.26 AS builder
+FROM golang:1.27.5 AS builder
 
-COPY . /app
+# The toolchain must match go.mod; never download another one during the build.
+ENV GOTOOLCHAIN=local
+
 WORKDIR /app
 
-RUN CGO_ENABLED=0 go build -o /go-hello-world
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /go-hello-world
 
 FROM scratch
 
 LABEL org.opencontainers.image.source="https://github.com/wasilak/go-hello-world"
 
-COPY --from=builder /go-hello-world .
+# scratch has no CA bundle: TLS to OTLP or Pyroscope would fail without it.
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=builder /go-hello-world /go-hello-world
 
-ENV USER=root
+# Numeric UID: scratch has no passwd file.
+USER 65532:65532
 
 ENTRYPOINT ["/go-hello-world"]

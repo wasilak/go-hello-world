@@ -1,0 +1,9 @@
+.git
+.github
+.taskmaster
+.vscode
+.env*
+charts
+docs
+RESUME.md
+*.md
