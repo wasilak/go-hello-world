@@ -179,6 +179,7 @@ github.com/samber/slog-common v0.22.0 h1:WyPxYRg/c5xUmxZJbtd0QgysHlLBhRA+MngKdJi
 github.com/samber/slog-common v0.22.0/go.mod h1:d/6OaSlzdkl9PFpfRLgn8FwY1OW6EFmPtBpsHX4MrU0=
 github.com/samber/slog-echo v1.23.0 h1:jFzK9t9hLvEjic2tfIkgXt2r22Zz2UYaYrUyM/S0pks=
 github.com/samber/slog-echo v1.23.0/go.mod h1:caG3zeXgrPRlGKaPVqyWG1MEc6nwrmtDjoLN/mc0PrM=
+github.com/samber/slog-echo/v2 v2.2.0/go.mod h1:uk2+mkAAkR3LlOBRuLzlXhzWDujvN4xhAxgBdLgHoPE=
 github.com/samber/slog-fiber v1.20.1 h1:BC8cYvMNxoxsRZ9YJz91tmrJen05MDEtvGucoIn0og8=
 github.com/samber/slog-fiber v1.20.1/go.mod h1:NZfJAK5CgX4dHYpr3r+4GFtk/863DLMndMbVwhLo1nw=
 github.com/samber/slog-gin v1.21.1 h1:DUsQyZdeT2vEfz/3xkoD4KWYVeuYWGz3XrEkjLwNCO4=

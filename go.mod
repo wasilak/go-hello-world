@@ -18,6 +18,7 @@ require (
 	github.com/riandyrn/otelchi v0.12.3
 	github.com/samber/slog-chi v1.19.1
 	github.com/samber/slog-echo v1.23.0
+	github.com/samber/slog-echo/v2 v2.2.0
 	github.com/samber/slog-fiber v1.20.1
 	github.com/samber/slog-gin v1.21.1
 	github.com/samber/slog-http v1.12.1
