@@ -5,18 +5,23 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/arl/statsviz"
 	"github.com/labstack/echo-contrib/echoprometheus"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	slogecho "github.com/samber/slog-echo"
 	"github.com/wasilak/go-hello-world/utils"
 	"github.com/wasilak/go-hello-world/web/common"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/labstack/echo/otelecho"
+)
+
+var (
+	promMiddlewareOnce sync.Once
+	promMiddleware     echo.MiddlewareFunc
 )
 
 type Server struct {
@@ -54,11 +59,14 @@ func (s *Server) setup() {
 		},
 	}))
 
-	echoprometheusConfig := echoprometheus.MiddlewareConfig{
-		Subsystem:  strings.ReplaceAll(utils.GetAppName(), "-", "_"),
-		Registerer: prometheus.Registerer(prometheus.NewRegistry()),
-	}
-	s.Server.Use(echoprometheus.NewMiddlewareWithConfig(echoprometheusConfig))
+	// Registered once on the default registry, which /metrics gathers from.
+	// A second setup (framework switched away and back) would panic on duplicate registration.
+	promMiddlewareOnce.Do(func() {
+		promMiddleware = echoprometheus.NewMiddlewareWithConfig(echoprometheus.MiddlewareConfig{
+			Subsystem: strings.ReplaceAll(utils.GetAppName(), "-", "_"),
+		})
+	})
+	s.Server.Use(promMiddleware)
 
 	s.Server.Use(middleware.Recover())
 
