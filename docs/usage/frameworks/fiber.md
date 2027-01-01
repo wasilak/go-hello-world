@@ -10,7 +10,7 @@ Fiber is an Express.js inspired web framework built on Fasthttp, the fastest HTT
 
 - **Based on Fasthttp**: Faster than standard net/http, inspired by Express.js
 - **Middleware Support**: Full middleware ecosystem with built-in compression
-- **Fiber Prometheus**: Direct Prometheus metrics integration
+- **Prometheus metrics**: Own middleware on Fiber v3 (`web/fiber/metrics.go`); same metric names as before, plus the Go and process collectors
 - **Express-like Syntax**: Familiar API for developers from Node.js background
 
 ## Performance Characteristics
