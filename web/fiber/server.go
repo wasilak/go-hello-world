@@ -8,16 +8,13 @@ import (
 	"net/http"
 
 	"github.com/arl/statsviz"
-	"github.com/gofiber/adaptor/v2"
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/compress"
+	"github.com/gofiber/contrib/v3/otel"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/adaptor"
+	"github.com/gofiber/fiber/v3/middleware/compress"
 	"github.com/wasilak/go-hello-world/utils"
 	"github.com/wasilak/go-hello-world/web/common"
-
-	"github.com/ansrivas/fiberprometheus/v2"
-	"github.com/gofiber/contrib/otelfiber/v2"
-	prom "github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/collectors"
+	"go.opentelemetry.io/otel/metric/noop"
 
 	slogfiber "github.com/samber/slog-fiber"
 )
@@ -32,24 +29,24 @@ func (s *Server) setup(ctx context.Context) {
 
 	// Initialize Fiber app
 	s.Server = fiber.New(fiber.Config{
-		DisableStartupMessage: true, // Disable the Fiber banner
 		// shortcut: fasthttp has no separate header timeout, ReadTimeout also bounds the body read; switch when fiber adds one.
 		ReadTimeout: s.FrameworkOptions.ReadHeaderTimeoutOrDefault(),
 		IdleTimeout: common.IdleTimeout,
 	})
 
-	// Prometheus Middleware
-	// A fresh registry per setup (the default one would panic on a second registration
-	// after a framework switch) that also serves the Go and process collectors.
-	registry := prom.NewRegistry()
-	registry.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
-	prometheus := fiberprometheus.NewWithRegistry(registry, utils.GetAppName(), "http", "", nil)
-	prometheus.RegisterAt(s.Server, "/metrics")
-	s.Server.Use(prometheus.Middleware)
+	// Prometheus Middleware (own implementation, see metrics.go)
+	m := newMetrics(utils.GetAppName())
+	s.Server.Get("/metrics", adaptor.HTTPHandler(m.handler()))
+	s.Server.Use(m.middleware)
 
 	// OpenTelemetry Middleware
 	if s.FrameworkOptions.OtelEnabled {
-		s.Server.Use(otelfiber.Middleware())
+		s.Server.Use(otel.Middleware(
+			otel.WithTracerProvider(s.FrameworkOptions.TraceProvider),
+			// Request metrics come from common.Instrument on every framework; the
+			// middleware's own http.server.* metrics would be recorded twice.
+			otel.WithMeterProvider(noop.NewMeterProvider()),
+		))
 	}
 
 	// Gzip Middleware
@@ -104,7 +101,7 @@ func (s *Server) Start(ctx context.Context) error {
 
 	slog.DebugContext(ctx, "Starting server", "address", s.addr)
 	go func() {
-		if err := s.Server.Listener(ln); err != nil {
+		if err := s.Server.Listener(ln, fiber.ListenConfig{DisableStartupMessage: true}); err != nil {
 			slog.ErrorContext(ctx, "Server exited with error", "error", err)
 		}
 	}()

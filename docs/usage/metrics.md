@@ -10,7 +10,7 @@
 | gorilla, chi | `<app>_http_request_duration_seconds` (histogram) | `method`, `route`, `status` |
 | echo | `<app>_requests_total` and related echoprometheus metrics | set by echo-contrib |
 | gin | `<app>_requests_total` and related go-gin-prometheus metrics | set by go-gin-prometheus |
-| fiber | metrics of `fiberprometheus` | set by fiberprometheus |
+| fiber | `http_requests_total`, `http_request_duration_seconds`, `http_requests_in_progress_total` (label `path` = route template) | own middleware, `web/fiber/metrics.go` |
 
 `route` is the route template (for example `/items/{id}`), not the raw path. A request that matches no route is recorded as `unmatched`.
 

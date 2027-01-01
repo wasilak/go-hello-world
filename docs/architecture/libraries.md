@@ -17,5 +17,5 @@ That wrapping sees only requests that reach a handler. For a middleware that als
 
 ## Not in this app
 
-- Tracing middleware per framework (`otelmux`, `echo-opentelemetry`, `otelgin`, `otelchi`, `otelfiber`) is used. It lives in each `web/<framework>/server.go`.
+- Tracing middleware per framework (`otelmux`, `echo-opentelemetry`, `otelgin`, `otelchi`, `gofiber/contrib/v3/otel`) is used. It lives in each `web/<framework>/server.go`.
 - Pyroscope runs only with `--profiling-enabled`. The route tags do nothing without it.
